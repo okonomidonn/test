@@ -50,6 +50,54 @@ function zaito_remote_student_ok( $j ) {
  */
 function zaito_remote_jobs() {
     $jobs = array(
+        // 2026-11-30 追加（3件）。どれも求人ページで「フルリモート（完全在宅）」と時給・稼働の条件を確かめた。
+        array(
+            'slug'     => 'airsta-online-tutor',
+            'company'  => 'オンライン個別学習塾エアスタ',
+            'title'    => '小学生〜高校生のオンライン個別指導講師（未経験歓迎）',
+            'category' => '教育・学習サポート',
+            'summary'  => '毎回同じ担当の生徒に、自宅からオンラインで個別指導をする講師のアルバイトです。小学生から高校生までが対象で、その子に合わせた授業の準備も仕事に含まれます。先輩講師や塾長の研修を受けてから授業に入るので、教えた経験がなくても始められます。講師やスタッフは10〜20代が中心で、大学1年生から働いている人もいます。',
+            'remote'   => 'フルリモート（授業はすべて自宅から）',
+            'pay'      => '時給1,250円（授業は80分で1コマ1,870円。授業以外の準備などは時給1,029円）',
+            'hours'    => 'シフト制（平日・土日祝とも10〜22時の中で、毎月の勤務できる日時から翌月のシフトを決める）',
+            'target'   => '大学生（在学中）・大学を卒業した方。未経験歓迎',
+            'contract' => 'アルバイト',
+            'caution'  => '求人ページに面接の方法が書かれていません。本社（青森県弘前市）の近くに住んでいる場合は、研修で来社をお願いされることがあります。',
+            'url'      => 'https://herp.careers/careers/companies/airsta1/jobs/x1eUWmLJOnmT',
+            'listed'   => '2026-11-30',
+            'checked'  => '2026-11-30',
+        ),
+        array(
+            'slug'     => 'cambia-rikeimatch-video',
+            'company'  => '株式会社カンビア',
+            'title'    => '理系就活サイト「リケイマッチ」の動画出演・撮影・編集インターン',
+            'category' => '動画制作',
+            'summary'  => '理系の就活サイト「リケイマッチ」が、YouTube・Instagram・TikTokで発信する動画をつくるインターンです。台本に沿った出演、スマートフォンでの撮影、横向きと縦型ショートの編集を担当します。まずは台本をもとに撮影と編集をするところから始めるので、動画づくりの経験がなくても応募できます。',
+            'remote'   => 'フルリモート（完全在宅）。面接もオンラインで1回',
+            'pay'      => '時給1,300円〜',
+            'hours'    => '応相談（週5時間から）',
+            'target'   => '学生。SNSや動画に関心がある方（撮影・編集の経験は趣味でも歓迎）',
+            'contract' => 'アルバイト・インターン',
+            'caution'  => '撮影で出張をお願いされることがあります（交通費は全額支給）。',
+            'url'      => 'https://herp.careers/careers/companies/cambia/jobs/EEXN-qCVoXDZ',
+            'listed'   => '2026-11-30',
+            'checked'  => '2026-11-30',
+        ),
+        array(
+            'slug'     => 'cambia-rikeimatch-design',
+            'company'  => '株式会社カンビア',
+            'title'    => '理系就活サイト「リケイマッチ」のSNS画像づくり・動画編集インターン',
+            'category' => 'デザイン',
+            'summary'  => '理系の就活サイト「リケイマッチ」のInstagramに載せる画像を、Canvaでつくるインターンです。会社から渡された就活の情報を、わかりやすく要約して読みたくなるデザインに仕上げます。YouTubeや縦型ショート動画の編集（主にPremiere Pro）、バナーづくりもあります。理系就活の知識は必要ありません。',
+            'remote'   => 'フルリモート（完全在宅）。面接もオンラインで1回',
+            'pay'      => '時給1,300円',
+            'hours'    => '週5〜10時間ほど（週5時間以上）。日時は応相談。期間は3か月で、話し合って更新',
+            'target'   => '学生。授業・課外活動・趣味でのデザインや動画編集の経験、またはCanva・Premiere Proなどを使ったことがある方（実務経験・文理・専攻は不問）',
+            'contract' => 'アルバイト・インターン',
+            'url'      => 'https://herp.careers/careers/companies/cambia/jobs/IvW6o840GLkY',
+            'listed'   => '2026-11-30',
+            'checked'  => '2026-11-30',
+        ),
         // 2026-11-23 追加（4件）。どれも求人ページで「完全在宅／フルリモート」「全国から可」と週2日からを確かめた。
         array(
             'slug'     => 'empirestate-remote-teleapo',
@@ -383,6 +431,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'nhigh-net-course-support',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '学校法人角川ドワンゴ学園',
             'title'    => 'N高グループ ネットコースの生徒サポート',
             'category' => '教育・学習サポート',
@@ -398,6 +447,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'agaroot-learning-coach',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社アガルート',
             'title'    => '学習コーチングスタッフ',
             'category' => '教育・学習サポート',
@@ -458,6 +508,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'donuts-ray-writer',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社DONUTS',
             'title'    => '女性向けメディア「Ray」の記事制作',
             'category' => 'ライティング',
@@ -720,6 +771,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'wonder-education-support',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社Wonder Education',
             'title'    => 'オンライン講座のお客様対応（LINE・メール）',
             'category' => '事務・カスタマーサポート',
@@ -872,6 +924,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'jmty-cs-supporter',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社ジモティー',
             'title'    => '地元掲示板「ジモティー」のカスタマーサポート',
             'category' => 'カスタマーサポート',
@@ -1437,6 +1490,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'startupkenpo-cs',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => 'VCスタートアップ健康保険組合（一般社団法人VCスタートアップ労働衛生推進協会）',
             'title'    => '健康保険組合のカスタマーサポート・保険事務',
             'category' => 'カスタマーサポート',
@@ -1590,6 +1644,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'fronteo-doc-reviewer',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社FRONTEO',
             'title'    => '不正調査データの確認・仕分け（ドキュメントレビュー）',
             'category' => '事務・データ確認',
@@ -1606,6 +1661,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'fronteo-ediscovery-reviewer',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社FRONTEO',
             'title'    => '電子情報開示のドキュメントレビュー（法律・英語を活かせる）',
             'category' => '事務・データ確認',
@@ -1639,6 +1695,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'dgcircus-qa',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => 'デジタルサーカス株式会社',
             'title'    => 'Webサイトの品質管理（QAエンジニア）',
             'category' => 'エンジニア（QA）',
@@ -1655,6 +1712,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'dgcircus-frontend',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => 'デジタルサーカス株式会社',
             'title'    => 'Drupalサイトのフロントエンドエンジニア',
             'category' => 'エンジニア',
@@ -1686,6 +1744,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'herp-recruit-evaluator',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社HERP',
             'title'    => '求職者の推薦リストの評価（IT採用の経験者）',
             'category' => '採用サポート',
@@ -1763,6 +1822,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'herp-agent-sales-support',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社HERP',
             'title'    => '求人掲載サービスの営業サポート',
             'category' => '営業サポート',
@@ -1778,6 +1838,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'herp-agent-sales',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社HERP',
             'title'    => '採用支援サービスのオンライン営業',
             'category' => 'オンライン営業',
@@ -1793,6 +1854,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'herp-match-operator',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社HERP',
             'title'    => '人材紹介のマッチングオペレーター',
             'category' => '採用サポート',
@@ -1808,6 +1870,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'zapath-clinic-operator',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社zapath',
             'title'    => 'クリニックの患者さま対応オペレーター',
             'category' => 'カスタマーサポート',
@@ -1870,6 +1933,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'yurulica-recruiting-pr',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社ユルリカ',
             'title'    => 'Web制作・AI活用支援の会社の採用・広報マーケティング',
             'category' => 'マーケティング',
@@ -1885,6 +1949,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'gorlem-estimate-sorting',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社ゴーレム',
             'title'    => '建築見積書の仕分けスタッフ',
             'category' => '事務・データ確認',
@@ -1947,6 +2012,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'wonder-education-line-cs',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社Wonder Education',
             'title'    => 'オンライン講座のLINE対応スタッフ',
             'category' => 'カスタマーサポート',
@@ -1962,6 +2028,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'shiftai-counter-sales',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社SHIFT AI',
             'title'    => 'AI学習コミュニティのカウンターセールス',
             'category' => 'オンライン営業',
@@ -1992,6 +2059,7 @@ function zaito_remote_jobs() {
         ),
         array(
             'slug'     => 'tential-cs-shortterm',
+            'closed'   => true, // 2026-11-30 募集終了を確認
             'company'  => '株式会社TENTIAL',
             'title'    => 'コンディショニング用品のメールカスタマーサポート（期間限定）',
             'category' => 'カスタマーサポート',
