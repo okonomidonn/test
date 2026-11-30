@@ -78,7 +78,7 @@ function rows(s,items,y0,rh,labelW){
  cols.forEach(([h,d],i)=>{const x=0.7+i*2.95; line(s,x,1.75,2.7,i===0?BLUE:LINE,i===0?2:0.75);
   T(s,h,{x,y:1.95,w:2.7,h:0.4,fontSize:15,bold:true,color:NAVY});
   T(s,d,{x,y:2.45,w:2.7,h:1.5,fontSize:12.5,color:G1,lineSpacingMultiple:1.15});});
- T(s,'お礼：[__]　※お礼をお支払いする場合は、投稿に「PR」と書いていただくようお願いしています。',{x:0.7,y:4.0,w:8.6,h:0.5,fontSize:11,color:G2});}
+ T(s,'学生局のみなさんに費用がかかることはありません。九大生に役立つ情報のひとつとして、\nご紹介いただけたらうれしいです。',{x:0.7,y:3.95,w:8.6,h:0.6,fontSize:12,color:G1});}
 
 // 8 お聞きしたいこと
 {const s=content('06　お聞きしたいこと','九大生のことを、教えていただけるとうれしいです');
