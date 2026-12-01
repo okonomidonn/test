@@ -3,16 +3,17 @@ const pres = new pptxgen();
 pres.layout = 'LAYOUT_16x9';
 pres.title = 'zaitoのご紹介と広報のご相談';
 const NAVY='0B1530', BLUE='3D5AFE', G1='3A4563', G2='4A5573', G3='6B7590', LINE='E6E9F0';
-const JP='Noto Sans JP', EN='Outfit';
+// 相手のPCにない書体だと、別の書体に置き換わって崩れる。WindowsとMacの両方に入っている游ゴシックと、数字はArialにする。
+const JP='Yu Gothic', EN='Arial';
 const T=(s,text,o)=>s.addText(text,Object.assign({isTextBox:true,margin:0,fontFace:JP,valign:'top'},o));
 const line=(s,x,y,w,color,width)=>s.addShape(pres.shapes.LINE,{x,y,w,h:0,line:{color:color||LINE,width:width||0.75}});
 const logo=(s,x,y,size)=>s.addText([{text:'za',options:{color:NAVY}},{text:'i',options:{color:BLUE}},{text:'to',options:{color:NAVY}}],{isTextBox:true,x,y,w:3,h:size/50,fontFace:EN,fontSize:size,bold:true,margin:0});
 let page=1;
 function content(label,title){
   const s=pres.addSlide(); s.background={color:'FFFFFF'}; page++;
-  T(s,label,{x:0.7,y:0.55,w:8.6,h:0.3,fontSize:11,bold:true,color:BLUE,fontFace:EN});
+  T(s,label,{x:0.7,y:0.55,w:8.6,h:0.3,fontSize:11,bold:true,color:BLUE,fontFace:JP});
   T(s,title,{x:0.7,y:0.85,w:8.6,h:0.6,fontSize:24,bold:true,color:NAVY});
-  T(s,'zaito　'+page,{x:0.7,y:5.2,w:2,h:0.25,fontSize:9,color:G3,fontFace:EN});
+  T(s,'zaito　'+page,{x:0.7,y:5.2,w:2,h:0.25,fontSize:9,color:G3,fontFace:JP});
   return s;
 }
 function rows(s,items,y0,rh,labelW){
@@ -48,11 +49,11 @@ function rows(s,items,y0,rh,labelW){
 // 4 理由と数字
 {const s=content('02　立ち上げた理由と、いまの数字','住んでいる場所で、働ける仕事が決まらないように');
  T(s,'条件の良いアルバイトや長期インターンは、首都圏に集まっています。\n地方に住んでいても首都圏の会社で働けるように、地方の大学生と\n首都圏の大学生の就業格差をなくしたいと考えて始めました。',{x:0.7,y:1.6,w:8.6,h:1.0,fontSize:13,color:G1,lineSpacingMultiple:1.15});
- const st=[['約1,800人','月にzaitoを使っている人の数',BLUE],['260人以上','メールアドレスで登録した人の数',NAVY],['約80件','いま載せている完全在宅の求人',NAVY]];
+ const st=[[['約','1,800','人'],'月にzaitoを使っている人の数',BLUE],[['','260','人以上'],'メールアドレスで登録した人の数',NAVY],[['約','80','件'],'いま載せている完全在宅の求人',NAVY]];
  st.forEach(([n,d,c],i)=>{const x=0.7+i*2.95; line(s,x,2.95,2.7);
-  T(s,n,{x,y:3.1,w:2.7,h:0.8,fontSize:36,bold:true,color:c,fontFace:EN});
-  T(s,d,{x,y:3.95,w:2.7,h:0.5,fontSize:12,color:G2});});
- T(s,'2026年11月時点',{x:0.7,y:4.7,w:8.6,h:0.25,fontSize:10,color:G3});}
+  s.addText([{text:n[0],options:{fontFace:JP,fontSize:22,color:c,bold:true}},{text:n[1],options:{fontFace:EN,fontSize:44,color:c,bold:true}},{text:n[2],options:{fontFace:JP,fontSize:22,color:c,bold:true}}].filter(r=>r.text),{isTextBox:true,x,y:3.1,w:2.7,h:0.8,bold:true,color:c,margin:0,valign:'bottom'});
+  T(s,d,{x,y:4.05,w:2.7,h:0.5,fontSize:12,color:G2});});
+ T(s,'2026年11月時点',{x:0.7,y:4.75,w:8.6,h:0.25,fontSize:10,color:G3});}
 
 // 5 九大生のメリット
 {const s=content('03　九大生にとってのメリット','福岡にいながら、東京の会社の仕事に挑戦できます');
