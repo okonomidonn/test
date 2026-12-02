@@ -88,7 +88,7 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
   const coEmail = `sample-co-${TAG}@example.invalid`;
   const coPass = 'Smp-' + Math.random().toString(36).slice(2) + '-Pw9';
   const stEmail = `sample-st-${TAG}@example.invalid`;
-  const jobTitle = '完全在宅の電話アポ取り・フォロー担当（週2〜3日）';
+  const jobTitle = '完全在宅の法人向け電話アポ取り（週2〜3日・未経験OK）';
   let jobId = 0, appId = 0;
   try {
     await go(cp, '/company-register/');
@@ -110,20 +110,20 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
     await go(cp, '/company-jobs/?new=1');
     const jf = cp.locator('form:has([name=title])').first();
     await jf.locator('[name=title]').fill(jobTitle);
-    await jf.locator('[name=summary]').fill('企業への電話で、商談のアポイントを取り、そのあとのフォローまでを担当するお仕事です。完全在宅で、週2〜3日・1日5時間ほど。大学生歓迎です。');
-    await jf.locator('[name=content]').fill('■仕事内容\n企業に電話をかけて、商談のアポイントを取るお仕事です。アポイントを取ったあとのフォローの連絡も担当します。\n\n■報酬\n時給1,450円に加えて、認定されたアポイント1件ごとに2,000円のボーナスがあります。四半期の目標を達成すると、10,000円のボーナスもあります（条件あり）。\n\n■働き方\n完全在宅で、週2〜3日・1日5時間ほど働けます。\n\n■こんな方に\n人と話すのが好きな方、在宅で営業の経験を積みたい大学生を歓迎します。\n\n（この求人は、zaitoでの掲載のイメージです）');
+    await jf.locator('[name=summary]').fill('メールやフォームで案内済みの法人企業に、フォローの電話をかけて商談のアポイントを取るお仕事です。リストとトークスクリプトは用意されています。完全在宅で、平日の週2〜3日・1日5時間ほど。営業未経験の大学生も歓迎です。');
+    await jf.locator('[name=content]').fill('法人向けの営業支援を行うSales Link Japanで、電話のフォローを担当するお仕事です（2名募集）。\n\n■仕事内容\n・法人企業への電話でのアポイント取り（メールやフォームで案内済みの企業へのフォローの電話です。リストとトークスクリプトは用意されています）\n・通話結果の記録（エクセル・スプレッドシート）\n・アポイントが取れたら、予約リンクへのご案内まで\n・その日の結果を、日報メールで簡単に報告\n※商談や営業訪問は代表が担当します。飛び込み営業はありません。\n\n■報酬\n時給1,450円に加えて、有効なアポイント1件ごとに2,000円のボーナスがあります（実際に商談が開かれ、認定された時点で支払い）。四半期の目標を達成すると、ボーナスもあります。\n\n■働き方\n・完全在宅で、平日の週2〜3日・1日5時間ほど（担当により異なります）\n・通話はクラウド電話（Zoom）を使います。自分の電話番号を使うことはありません。\n・業務委託契約（試用期間3か月）\n\n■こんな方に\n・営業は未経験でも、意欲のある方。大学生も歓迎です（営業歴8年の代表のもとで、営業のスキルを身につけられます）\n・丁寧な言葉づかいができる方\n・基本的なPC入力ができる方\n・自宅など、静かな環境で通話ができる方\n\n■選考\nオンラインで30分ほどの面談があります。');
     await jf.locator('label', { hasText: 'テレアポ・営業' }).first().click();
     await jf.locator('label', { hasText: '業務委託' }).first().click();
     await jf.locator('[name=pay_type]').selectOption({ label: '時給' }).catch(() => {});
     await jf.locator('[name=pay_min]').fill('1450');
-    await jf.locator('[name=hours]').fill('週2〜3日・1日5時間ほど');
-    await jf.locator('[name=target]').fill('大学生歓迎・未経験OK');
+    await jf.locator('[name=hours]').fill('平日の週2〜3日・1日5時間ほど');
+    await jf.locator('[name=target]').fill('大学生歓迎・営業未経験OK');
     await jf.locator('label', { hasText: '学生OK' }).first().click();
     await jf.locator('label', { hasText: '未経験OK' }).first().click();
     await jf.locator('[name=question]').fill('週に何日くらい働けそうですか？');
     await jf.locator('[name=auto_reply]').fill('ご応募ありがとうございます。Sales Link Japanです。内容を確認して、こちらからご連絡します。');
     const vq = jf.locator('[name^=video_q], [name="video_questions[]"]');
-    const qs = ['自己紹介をしてください。', 'これまでに、人と話す仕事やアルバイトをした経験があれば教えてください。'];
+    const qs = ['自己紹介をしてください。', 'これまでに、人と話す仕事やアルバイトをした経験があれば教えてください。', 'この仕事で身につけたいことを教えてください。'];
     for (let k = 0; k < Math.min(await vq.count(), qs.length); k++) await vq.nth(k).fill(qs[k]);
     await jf.locator('[name=confirm_remote]').check({ force: true });
     await jf.locator('[name=confirm_fee]').check({ force: true });
