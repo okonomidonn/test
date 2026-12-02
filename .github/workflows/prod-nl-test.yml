@@ -55,6 +55,7 @@ jobs:
           echo ( $ok ? '送信した：' : '送れなかった：' ) . "info@zaito-work.com\\n";
           echo '件名：' . $subject . "\\n";
           echo ( false === strpos( $body, '{JOB:' ) ? 'リンクの置き換え：OK' : 'リンクの置き換え：NG' ) . "\\n";
+          echo "===HTML===\\n" . $html;
           """ % (json.dumps(subject, ensure_ascii=False), json.dumps(intro, ensure_ascii=False), json.dumps(os.environ['SLUGS'].split(',')))
           open('/tmp/nl.php', 'w', encoding='utf-8').write('\n'.join(l[10:] if l.startswith('          ') else l for l in code.split('\n')))
           PY
@@ -66,4 +67,12 @@ jobs:
               sleep 20
             done
           fi
-          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=$WP eval-file -" < /tmp/nl.php
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=$WP eval-file -" < /tmp/nl.php > /tmp/out.txt
+          sed '/^===HTML===$/,$d' /tmp/out.txt
+          mkdir -p preview && sed '1,/^===HTML===$/d' /tmp/out.txt > preview/newsletter.html
+      - name: Upload the HTML preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: newsletter-preview
+          path: preview/
+          retention-days: 3
