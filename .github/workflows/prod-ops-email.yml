@@ -1,0 +1,43 @@
+name: Prod ops email (運営へのお知らせ先を、運営者のGmailにする)
+
+# 2026-12-02 運営者の依頼。info@ からGmailへの転送で、知らせが届かないことがあったため。
+# 本番の管理者アカウントのメールアドレス（運営者のGmail）を、直接掲載の「運営へのお知らせ先」にする。
+# アドレスそのものはリポジトリにもログにも書かない（ログには伏せた形だけ出す）。管理者のアドレスがGmailでなければ何もしない。
+on:
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/prod-ops-email.yml"
+
+jobs:
+  set:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Set the ops email on production
+        run: |
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=zaito-work.com/public_html eval-file -" <<'PHP'
+          <?php
+          if ( 'zaito-work.com' !== wp_parse_url( home_url(), PHP_URL_HOST ) || ( defined( 'ZAITO_STAGING' ) && ZAITO_STAGING ) ) { echo "本番ではないので中止\n"; exit( 1 ); }
+          $mask = function ( $e ) { $p = explode( '@', (string) $e ); return substr( $p[0], 0, 2 ) . '***@' . ( isset( $p[1] ) ? $p[1] : '' ); };
+          $gmail = '';
+          foreach ( get_users( array( 'role' => 'administrator', 'orderby' => 'ID' ) ) as $a ) {
+              echo '管理者：' . $mask( $a->user_email ) . "\n";
+              if ( ! $gmail && preg_match( '/@gmail\.com$/i', $a->user_email ) ) { $gmail = $a->user_email; }
+          }
+          echo '今のお知らせ先：' . $mask( zaito_direct_ops_email() ) . "\n";
+          if ( ! $gmail ) { echo "管理者にGmailのアドレスがないので、変えなかった\n"; exit( 0 ); }
+          update_option( 'zaito_direct_ops_email', $gmail );
+          echo '新しいお知らせ先：' . $mask( zaito_direct_ops_email() ) . "\n";
+          PHP
