@@ -1,0 +1,100 @@
+name: Sample shots (営業で見せる画面を試験環境で撮る)
+
+# 試験環境に見本の企業・求人・応募を作り、求人ページ・応募・録画面接・メッセージの画面を撮って、成果物（artifact）に残す。
+# 本番には触らない。撮ったら、見本のデータは消す。
+on:
+  workflow_dispatch:
+  # 新しいワークフローは、標準のブランチに入るまで手動で動かせないので、このファイルか台本を変えてプッシュしたときにも動かす。
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/sample-shots.yml"
+      - "tests/staging/sample_shots.js"
+
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      S: zaito-work.com/public_html/staging.zaito-work.com
+      BASE: https://staging.zaito-work.com
+      SHOTS: shots
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          echo "SSH_AGENT_PID=$SSH_AGENT_PID" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+          echo "HELPER=ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} wp --path=$S eval-file -" >> "$GITHUB_ENV"
+
+      - name: Check this is the staging site
+        run: |
+          out=$(echo '<?php echo ( defined( "ZAITO_STAGING" ) && ZAITO_STAGING ? "staging" : "NOT-STAGING" ) . " " . home_url();' | $HELPER)
+          echo "$out"
+          [ "$out" = "staging https://staging.zaito-work.com" ] || { echo "試験環境ではないので中止"; exit 1; }
+          key=$(echo '<?php echo zaito_staging_key();' | $HELPER)
+          echo "::add-mask::$key"
+          echo "STG_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Install Playwright and make a camera video
+        run: |
+          cd tests/staging
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.48.2
+          npx playwright install --with-deps chromium
+          # カメラの代わりの映像（落ち着いた色の壁）。緑の試験映像を見せないため。
+          ffmpeg -loglevel error -f lavfi -i "color=c=0xcfd6e4:s=640x480:d=10" -pix_fmt yuv420p "$GITHUB_WORKSPACE/cam.y4m"
+          echo "CAM=$GITHUB_WORKSPACE/cam.y4m" >> "$GITHUB_ENV"
+
+      - name: Take the shots
+        continue-on-error: true
+        run: |
+          echo '<?php update_option( "zaito_video_enabled", 1 );' | $HELPER
+          cd tests/staging && SHOTS=../../shots RUN_ID=${{ github.run_id }} node sample_shots.js
+
+      - name: Clean up sample data
+        if: always()
+        run: |
+          $HELPER <<'PHP'
+          <?php
+          update_option( 'zaito_video_enabled', 0 );
+          $n = 0;
+          require_once ABSPATH . 'wp-admin/includes/user.php';
+          foreach ( get_users( array( 'search' => 'sample-co-*', 'search_columns' => array( 'user_email' ) ) ) as $u ) {
+              if ( ! preg_match( '/^sample-co-s\d+@example\.invalid$/', $u->user_email ) ) continue;
+              foreach ( get_posts( array( 'post_type' => 'job_listing', 'post_status' => 'any', 'author' => $u->ID, 'posts_per_page' => -1, 'fields' => 'ids' ) ) as $j ) {
+                  foreach ( get_posts( array( 'post_type' => 'zaito_application', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids', 'meta_key' => 'job_id', 'meta_value' => $j ) ) as $a ) {
+                      foreach ( get_posts( array( 'post_type' => 'zaito_message', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids', 'meta_key' => 'conversation_id', 'meta_value' => $a ) ) as $m ) { wp_delete_post( $m, true ); $n++; }
+                      if ( function_exists( 'zaito_video_delete' ) ) zaito_video_delete( $a, 'sample' );
+                      wp_delete_post( $a, true ); $n++;
+                  }
+                  wp_delete_post( $j, true ); $n++;
+              }
+              wp_delete_user( $u->ID ); $n++;
+          }
+          foreach ( get_posts( array( 'post_type' => 'zaito_interest', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids', 'meta_query' => array( array( 'key' => 'email', 'value' => '^sample-st-s[0-9]+@example\\.invalid$', 'compare' => 'REGEXP' ) ) ) ) as $i ) { wp_delete_post( $i, true ); $n++; }
+          $admin = get_users( array( 'role' => 'administrator', 'number' => 1, 'orderby' => 'ID' ) )[0];
+          WP_Session_Tokens::get_instance( $admin->ID )->destroy_all();
+          echo "消したもの: {$n} 件。録画面接は off に戻した。\n";
+          PHP
+
+      - name: Upload shots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sample-shots
+          path: shots/
+          retention-days: 7
