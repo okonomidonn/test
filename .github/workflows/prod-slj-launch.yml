@@ -1,0 +1,65 @@
+name: Prod launch Sales Link Japan (公開前の確認・公開・アカウントのメール)
+
+# MODE: check のときは、本番を読むだけ（何も変えない）。公開前に、求人・企業アカウント・録画面接の設定がそろっているかを確かめる。
+# MODE: send のときは（運営者の「送って」のあとだけ）、確認が全部通ったら、求人を公開してトップに30日固定し、
+#   初回用のパスワードをサーバーの中で作って設定し、sales/mail/2026-12-02_SalesLinkJapan_アカウント.json のメールを info@ から送る（BCC は info@）。
+#   パスワードはログにもリポジトリにも出さない。
+on:
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/prod-slj-launch.yml"
+
+concurrency:
+  group: prod-slj-launch
+  cancel-in-progress: false
+
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MODE: check
+      P: zaito-work.com/public_html
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          echo "SSH_AGENT_PID=$SSH_AGENT_PID" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Build the script
+        run: |
+          python3 - <<'PY'
+          import json, os
+          m = json.load(open('sales/mail/2026-12-02_SalesLinkJapan_アカウント.json', encoding='utf-8'))
+          body = m['body'].replace('〇〇', '鳥居潤')
+          assert '〇〇' not in body and body.count('{{PASSWORD}}') == 1
+          tpl = open('.github/workflows/prod-slj-launch.php', encoding='utf-8').read()
+          tpl = tpl.replace("'__MODE__'", json.dumps(os.environ['MODE'])).replace("'__TO__'", json.dumps(m['to'])).replace("'__SUBJECT__'", json.dumps(m['subject'], ensure_ascii=False)).replace("'__BODY__'", json.dumps(body, ensure_ascii=False))
+          open('/tmp/launch.php', 'w', encoding='utf-8').write(tpl)
+          PY
+
+      - name: Run on production
+        run: |
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=$P eval-file -" < /tmp/launch.php | tee /tmp/out.txt
+          grep -q "^確認：すべてOK" /tmp/out.txt || { echo "確認が通らなかったので止めた"; exit 1; }
+
+      - name: Check the public pages
+        if: ${{ env.MODE == 'send' }}
+        run: |
+          sleep 5
+          page=$(curl -s "https://zaito-work.com/remote/d523/?x=$(date +%s)")
+          echo "$page" | grep -q "完全在宅の法人向け電話アポ取り" && echo "求人ページ：表示OK" || { echo "求人ページ：表示されない"; exit 1; }
+          echo "$page" | grep -q "その場で一次面接まで終わります" && echo "録画面接の説明：OK" || echo "録画面接の説明：見つからない"
+          top=$(curl -s "https://zaito-work.com/?x=$(date +%s)")
+          echo "$top" | grep -q "/remote/d523/" && echo "トップに出ている：OK" || echo "トップ：見つからない"
