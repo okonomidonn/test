@@ -1,4 +1,4 @@
-// 営業で企業に見せる「実際の画面」を、試験環境で見本の求人と応募を作って撮る（Sales Link Japan 向け）。
+// 営業で企業に見せる「実際の画面」と、求人ページの「応募の流れ」の画面を、試験環境で見本の求人と応募を作って撮る（Sales Link Japan 向け）。
 // flow.js と同じ道具を使う。撮った画面には試験環境の赤いボタンを出さない。データは workflow の最後で消す。
 // 使い方: BASE=https://staging.zaito-work.com HELPER="ssh ... wp --path=... eval-file -" node tests/staging/flow.js
 // HELPER は、標準入力の PHP をそのサイトの WordPress の中で動かすコマンド（合鍵・管理者のログイン・本人確認のリンクを作るのに使う）。
