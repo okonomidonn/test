@@ -30,12 +30,24 @@ function zaito_tts_key() {
 }
 
 /**
+ * 運営が録音した音声のファイル名（読む文から、句読点と空白を除いて作る）。
+ * テーマの assets/voice/ に置いた録音は、Googleの声より先に使う。
+ */
+function zaito_voice_key( $text ) {
+	return md5( preg_replace( '/[\s、。，．,.!！?？「」]+/u', '', (string) $text ) );
+}
+
+/**
  * 文を読み上げた音声のURL。作れなければ空。
  */
 function zaito_tts_url( $text ) {
 	$text = trim( wp_strip_all_tags( (string) $text ) );
 	if ( '' === $text || mb_strlen( $text ) > 500 ) {
 		return '';
+	}
+	$rec = '/assets/voice/' . zaito_voice_key( $text ) . '.mp3';
+	if ( is_readable( get_template_directory() . $rec ) ) {
+		return get_template_directory_uri() . $rec . '?v=' . filemtime( get_template_directory() . $rec );
 	}
 	$up   = wp_upload_dir();
 	$name = md5( ZAITO_TTS_VOICE . '|' . ZAITO_TTS_RATE . '|' . $text ) . '.mp3';
@@ -84,8 +96,8 @@ function zaito_tts_url( $text ) {
 /** 練習の質問（画面に出す文と、読み上げる文）。 */
 function zaito_tts_practice() {
 	return array(
-		'text'  => '練習：いま学んでいることや、取り組んでいることを、簡単に教えてください（この回答は保存されず、企業にも届きません）。',
-		'speak' => '練習の質問です。いま学んでいることや、取り組んでいることを、簡単に教えてください。',
+		'text'  => '練習：今日の天気を教えてください（この回答は保存されず、企業にも届きません）。',
+		'speak' => '練習の質問です。今日の天気を教えてください。',
 	);
 }
 
