@@ -345,7 +345,7 @@ if ( ! $zaito_cond ) :
       <div>
         <h2><a href="<?php echo esc_url( zaito_remote_url( $zaito_fj['slug'] ) ); ?>"><?php echo esc_html( $zaito_fj['title'] ); ?></a></h2>
         <p class="co"><?php echo esc_html( $zaito_fj['company'] . ( ! empty( $zaito_fj['contract'] ) ? '・' . $zaito_fj['contract'] : '' ) ); ?></p>
-        <?php if ( $zaito_fvq ) : ?><p class="pt"><span class="tg">録画面接</span><b>面接の日程調整なし。</b>応募したら、そのままスマホで面接できます（約<?php echo (int) zaito_video_total_minutes( $zaito_fj['post_id'] ); ?>分）。</p><?php endif; ?>
+        <?php if ( $zaito_fvq ) : ?><p class="pt"><span class="tg">録画面接</span><b>応募から面接まで、スマホで約<?php echo (int) zaito_video_total_minutes( $zaito_fj['post_id'] ); ?>分</b></p><?php endif; ?>
       </div>
       <?php $zaito_fp = zaito_remote_pay_parts( $zaito_fj['pay'] ); ?>
       <div class="pay"><?php echo $zaito_fp ? esc_html( $zaito_fp[0] ) . '<b>' . esc_html( $zaito_fp[1] . $zaito_fp[2] ) . '</b>' : '<b>' . esc_html( $zaito_fj['pay'] ) . '</b>'; ?></div>
