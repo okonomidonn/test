@@ -56,7 +56,15 @@ jobs:
           npm install --no-audit --no-fund playwright@1.48.2
           npx playwright install --with-deps chromium
           # カメラの代わりの映像（落ち着いた色の壁）。緑の試験映像を見せないため。
-          ffmpeg -loglevel error -f lavfi -i "color=c=0xcfd6e4:s=640x480:d=10" -pix_fmt yuv420p "$GITHUB_WORKSPACE/cam.y4m"
+          python3 - "$GITHUB_WORKSPACE/cam.y4m" <<'PY'
+          import sys
+          w, h = 640, 480
+          y, u, v = bytes([213]) * (w * h), bytes([136]) * (w * h // 4), bytes([123]) * (w * h // 4)
+          with open(sys.argv[1], 'wb') as f:
+              f.write(b'YUV4MPEG2 W640 H480 F10:1 Ip A1:1 C420jpeg\n')
+              for _ in range(30):
+                  f.write(b'FRAME\n' + y + u + v)
+          PY
           echo "CAM=$GITHUB_WORKSPACE/cam.y4m" >> "$GITHUB_ENV"
 
       - name: Take the shots
