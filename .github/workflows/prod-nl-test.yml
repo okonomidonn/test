@@ -17,7 +17,6 @@ jobs:
       FILE: sales/newsletter/2026-12-03_録画面接_SLJ.txt
       SLUGS: d523
       TARGET: production # 12/03 運営者の依頼で、本番から運営者のGmail（運営へのお知らせ先）にも送る
-      TO_OPS: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,7 +35,7 @@ jobs:
           import json, os
           t = open(os.environ['FILE'], encoding='utf-8').read().strip().split('\n')
           assert t[0].startswith('件名: ')
-          subject = '【テスト送信】' + t[0][len('件名: '):]
+          subject = '【テスト送信 ' + __import__('datetime').datetime.utcnow().strftime('%H%M') + '】' + t[0][len('件名: '):]
           intro = '\n'.join(t[1:]).strip()
           php = open('/dev/stdin').read() if False else ''
           code = """<?php
@@ -52,7 +51,7 @@ jobs:
           $body = zaito_nl_build_body( $intro, $slugs, 'test', 0 );
           $html = function_exists( 'zaito_nl_build_html' ) ? zaito_nl_build_html( $subject, $intro, $slugs, 'test', 0 ) : '';
           echo ( $html ? 'HTML版：あり' : 'HTML版：なし（この環境の仕組みが古い）' ) . "\\n";
-          $ok = zaito_nl_send_one( 'info@zaito-work.com', $subject, $body, set_url_scheme( home_url( '/' ), 'https' ), $html );
+          $alt = function ( $mailer ) use ( &$body ) { $mailer->AltBody = str_replace( '{UNSUB}', home_url( '/' ), $body ); }; add_action( 'phpmailer_init', $alt ); $ok = true; foreach ( array_unique( array( 'info@zaito-work.com', zaito_direct_ops_email() ) ) as $to ) { $r = wp_mail( $to, $subject, str_replace( '{UNSUB}', esc_url( home_url( '/' ) ), $html ), array( 'From: zaito <info@zaito-work.com>', 'Content-Type: text/html; charset=UTF-8' ) ); echo ( $r ? '送信した（ボタンつき）：' : '送れなかった：' ) . ( 'info@zaito-work.com' === $to ? 'info@' : '運営へのお知らせ先（Gmail）' ) . "\\n"; $ok = $ok && $r; } remove_action( 'phpmailer_init', $alt );
           echo ( $ok ? '送信した：' : '送れなかった：' ) . "info@zaito-work.com\\n";
           echo '件名：' . $subject . "\\n";
           echo ( false === strpos( $body, '{JOB:' ) ? 'リンクの置き換え：OK' : 'リンクの置き換え：NG' ) . "\\n";
@@ -68,8 +67,6 @@ jobs:
               fns = fns.replace(name + '(', name.replace('zaito_nl_', 'zaito_nlt_') + '(')
           code = code.replace('zaito_nl_build_body(', 'zaito_nlt_build_body(').replace('zaito_nl_build_html(', 'zaito_nlt_build_html(').replace("function_exists( 'zaito_nl_build_html' )", 'true')
           code = code.replace('<?php', '<?php' + fns, 1)
-          if os.environ.get('TO_OPS') == '1':
-              code = code.replace("$ok = zaito_nl_send_one( 'info@zaito-work.com',", "$to_ops = zaito_direct_ops_email(); $alt = function ( $mailer ) use ( &$body ) { $mailer->AltBody = $body; }; add_action( 'phpmailer_init', $alt ); $ok2 = wp_mail( $to_ops, $subject, str_replace( '{UNSUB}', home_url( '/' ), $html ), array( 'From: zaito <info@zaito-work.com>', 'Content-Type: text/html; charset=UTF-8' ) ); remove_action( 'phpmailer_init', $alt ); echo ( $ok2 ? '送信した：運営へのお知らせ先（Gmail）' : '送れなかった：Gmail' ) . \"\\n\"; $ok = zaito_nl_send_one( 'info@zaito-work.com',")
           open('/tmp/nl.php', 'w', encoding='utf-8').write('\n'.join(l[10:] if l.startswith('          ') else l for l in code.split('\n')))
           PY
           if [ "$TARGET" = "production" ]; then WP=zaito-work.com/public_html; else WP=zaito-work.com/public_html/staging.zaito-work.com; fi
