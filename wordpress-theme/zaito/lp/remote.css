@@ -41,6 +41,7 @@ html,body{overflow-x:clip}
 .t-d{--tone:#6A3FD1;--tone-bg:#F3EEFF;--tone-bg2:#E2D8FF}
 .t-e{--tone:#3A4563;--tone-bg:#F2F4F8;--tone-bg2:#E3E7EF}
 .t-f{--tone:#B8336A;--tone-bg:#FDEEF4;--tone-bg2:#F9D8E6}
+.t-g{--tone:#0E7490;--tone-bg:#E8F6FA;--tone-bg2:#CDEDF5}
 
 /* 一覧: ヒーロー */
 .hero{background:linear-gradient(180deg,#F3F5FF 0%,#F8F9FC 70%,#fff 100%);border-bottom:1px solid var(--z-line)}
@@ -899,3 +900,17 @@ html.reco-lock,html.reco-lock body{overflow:hidden}
 .doc .my-join .my-join-h,.my-join .my-join-h{margin:0 0 6px;font-size:18px;font-weight:700;color:var(--z-navy)}
 .my-join .btn{width:100%;justify-content:center}
 .doc .my-or,.my-or{max-width:420px;margin:8px auto 12px;text-align:center;font-size:13px;font-weight:700;color:var(--z-text-3)}
+
+/* トップ：運営が固定した直接掲載の求人を、一覧の上に「注目の求人」として出す（lp/remote-list.php） */
+.ft-job{margin:0 0 20px;padding:20px 22px;border:1.5px solid var(--z-navy);border-radius:12px;background:#fff;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:center}
+.ft-job .lb{grid-column:1/-1;margin:0;font-size:12px;font-weight:700;color:var(--z-blue)}
+.ft-job h2{margin:0;font-size:20px;line-height:1.45}
+.ft-job h2 a{color:var(--z-navy);text-decoration:none}
+.ft-job .co{margin:4px 0 0;font-size:14px;color:var(--z-text-3)}
+.ft-job .pt{margin:10px 0 0;font-size:15px;line-height:1.7;color:var(--z-text-2)}
+.ft-job .pt b{color:var(--z-navy)}
+.ft-job .tg{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:4px;background:var(--z-blue-light);color:var(--z-blue);font-size:12px;font-weight:700;vertical-align:1px}
+.ft-job .pay{font-size:14px;color:var(--z-text-3);text-align:right}
+.ft-job .pay b{display:block;font-size:26px;color:var(--z-navy);font-family:'Outfit',sans-serif}
+.ft-job .btn{grid-column:2;justify-self:end}
+@media (max-width:560px){.ft-job{grid-template-columns:1fr;padding:16px}.ft-job .pay{text-align:left}.ft-job .btn{grid-column:1;justify-self:stretch;justify-content:center}}
