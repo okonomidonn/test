@@ -2,7 +2,9 @@
 /**
  * 新着求人メールの一斉配信（管理画面「求人 > 新着メール配信」）。
  *
- * - 送り先: 「興味あり登録」(zaito_interest) のメールアドレス全員。配信停止した人と、メール確認がまだの人は除く。
+ * - 送り先: 「興味あり登録」(zaito_interest) のメールアドレス全員。配信停止した人と、動作確認用の登録は除く。
+ *   メール確認がまだの人にも送る（自動配信 inc/nl-auto.php と同じ。2026-12-03 運営者の判断）。
+ *   送った人には、その日から自動配信の間隔（ZAITO_NLA_EVERY 日）をあけて、同じ日に2通届かないようにする。
  * - 希望条件に合わせる: 選んだ求人のうち、その人の希望（立場・やってみたい仕事・働ける日数・時給の下限）に
  *   合うものだけを一人ずつ選んで送る。合う求人が1件もない人には送らない。
  * - 計測: 求人へのリンクに配信ID・登録ID・署名を付け、配信ごとに「メールから戻った人」
@@ -32,11 +34,16 @@ function zaito_nl_recipients() {
     $seen = array();
     $out  = array();
     foreach ( $ids as $id ) {
-        if ( get_post_meta( $id, 'unsubscribed', true ) || ! zaito_interest_verified( $id ) ) {
+        if ( get_post_meta( $id, 'unsubscribed', true ) ) {
             continue;
         }
         $email = strtolower( trim( (string) get_post_meta( $id, 'email', true ) ) );
         if ( ! is_email( $email ) || isset( $seen[ $email ] ) ) {
+            continue;
+        }
+        // 動作確認のために作った登録には送らない（自動配信と同じ決まり）。
+        $name = (string) get_post_meta( $id, 'name', true );
+        if ( preg_match( '/テスト|test|^qa-/iu', $name . ' ' . $email ) || false !== strpos( $email, '@zaito-work.com' ) ) {
             continue;
         }
         $seen[ $email ] = true;
@@ -503,9 +510,6 @@ function zaito_nl_render_admin() {
         return empty( $j['closed'] ) && zaito_remote_student_ok( $j );
     } );
     $recipients = count( zaito_nl_recipients() );
-    $unverified = count( array_filter( get_posts( array( 'post_type' => 'zaito_interest', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids' ) ), function ( $id ) {
-        return ! get_post_meta( $id, 'unsubscribed', true ) && ! zaito_interest_verified( $id );
-    } ) );
     $history    = get_option( 'zaito_nl_history', array() );
     $campaign   = get_option( 'zaito_nl_campaign' );
     $pending    = is_array( $campaign ) && $campaign['next'] < count( $campaign['to'] );
@@ -550,7 +554,7 @@ function zaito_nl_render_admin() {
           <button type="button" class="button" id="znl-test">このアドレスにテスト送信</button>
         </p>
         <pre id="znl-body" style="display:none;max-width:960px;white-space:pre-wrap;background:#fff;border:1px solid #c3c4c7;padding:16px;font-size:13px"></pre>
-        <p><button type="button" class="button button-primary button-large" id="znl-send">登録者 <?php echo esc_html( $recipients ); ?>人に送信する</button><?php if ( $unverified ) : ?>　<span style="color:#646970">メール確認がまだの <?php echo esc_html( $unverified ); ?>人には送りません（登録時の確認メールのリンクを押すと、送り先に入ります）</span><?php endif; ?></p>
+        <p><button type="button" class="button button-primary button-large" id="znl-send">登録者 <?php echo esc_html( $recipients ); ?>人に送信する</button>　<span style="color:#646970">配信を止めた人と、動作確認用の登録には送りません</span></p>
         <p id="znl-status" style="font-size:14px;font-weight:600"></p>
       </form>
 
@@ -768,6 +772,7 @@ function zaito_nl_ajax_batch() {
         $html    = zaito_nl_build_html( $subject, $intro, $slugs, $c['id'], $id );
         if ( zaito_nl_send_one( $email, $subject, $body, zaito_nl_unsub_url( $id, $c['id'] ), $html ) ) {
             $c['sent']++;
+            update_post_meta( $id, 'nla_last', time() ); // 同じ日に自動配信が重ならないように
         } else {
             $c['failed']++;
         }
