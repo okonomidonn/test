@@ -45,6 +45,12 @@ $zaito_ajax = admin_url( 'admin-ajax.php' );
 
   <section class="my-login-sec" id="zmy-guest" hidden aria-labelledby="zmy-login-t">
     <link rel="stylesheet" href="<?php echo esc_url( zaito_lp_asset( 'u064.css' ) ); ?>">
+    <div class="my-join">
+      <p class="my-join-h">はじめての方</p>
+      <p>zaitoの登録は無料です。メールアドレスか、LINE・Googleで、30秒ほどで登録できます。</p>
+      <a class="btn btn-p btn-lg" href="<?php echo esc_url( home_url( '/#signup' ) ); ?>">無料で登録する</a>
+    </div>
+    <p class="my-or">登録済みの方は、こちらからログイン</p>
     <div class="u064" id="zmy-u064">
       <div class="u064-art" aria-hidden="true"><div class="u064-env"><span class="u064-clip"><span class="u064-back"></span><span class="u064-letter"><i></i><i></i><i></i></span></span><span class="u064-front"></span><span class="u064-flap"></span><span class="u064-badge"><svg viewBox="0 0 20 20"><path d="M5 10.5l3.5 3.5L15 7"/></svg></span></div></div>
       <form class="u064-pane u064-ask" id="zmy-login" novalidate>
@@ -64,7 +70,6 @@ $zaito_ajax = admin_url( 'admin-ajax.php' );
       </div>
     </div>
     <div style="max-width:340px;margin:16px auto 0"><?php zaito_social_buttons( '/mypage/', 'ログイン' ); ?></div>
-    <p class="my-note">まだ登録していない方は、<a href="<?php echo esc_url( home_url( '/#signup' ) ); ?>">無料で登録</a>できます。</p>
     <script src="<?php echo esc_url( zaito_lp_asset( 'u064.js' ) ); ?>"></script>
   </section>
 
