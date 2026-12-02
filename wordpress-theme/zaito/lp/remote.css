@@ -902,7 +902,7 @@ html.reco-lock,html.reco-lock body{overflow:hidden}
 .doc .my-or,.my-or{max-width:420px;margin:8px auto 12px;text-align:center;font-size:13px;font-weight:700;color:var(--z-text-3)}
 
 /* トップ：運営が固定した直接掲載の求人を、一覧の上に「注目の求人」として出す（lp/remote-list.php）。一覧のカードと同じ枠線・角丸で、背景だけ薄い青。 */
-.ft-job{margin:0 0 20px;padding:18px 22px;border:1px solid #D5DBE6;border-radius:16px;background:#F7F8FF}
+.ft-job{margin:32px 0 0;padding:18px 22px;border:1px solid #D5DBE6;border-radius:16px;background:#F7F8FF}
 .ft-job .lb{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:12px;font-weight:700;color:var(--z-blue)}
 .ft-job .kyu{padding:0 7px;border:1.5px solid #D92D20;border-radius:4px;color:#D92D20;background:#fff;font-size:12px;font-weight:700;line-height:1.6}
 .ft-job h2{margin:0;font-size:19px;line-height:1.45}
@@ -915,3 +915,4 @@ html.reco-lock,html.reco-lock body{overflow:hidden}
 .ft-job .pay b{font-size:26px;color:var(--z-navy);font-family:'Outfit',sans-serif}
 .h1-kyu{display:inline-block;margin-right:8px;padding:0 7px;border:1.5px solid #D92D20;border-radius:4px;color:#D92D20;font-size:13px;font-weight:700;line-height:1.6;vertical-align:4px}
 .ft-job .nw{white-space:nowrap}
+@media (max-width:560px){.ft-job{margin-top:20px}}
