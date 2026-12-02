@@ -345,7 +345,7 @@ if ( ! $zaito_cond ) :
       <p class="lb">注目の求人<?php echo function_exists( 'zaito_direct_is_urgent' ) && zaito_direct_is_urgent( $zaito_fj ) ? '<span class="kyu">急募</span>' : ''; ?></p>
       <h2><a href="<?php echo esc_url( zaito_remote_url( $zaito_fj['slug'] ) ); ?>"><?php echo esc_html( $zaito_fj['title'] ); ?></a></h2>
       <p class="co"><?php echo esc_html( $zaito_fj['company'] . ( ! empty( $zaito_fj['contract'] ) ? '・' . $zaito_fj['contract'] : '' ) ); ?></p>
-      <?php if ( $zaito_fvq ) : ?><p class="pt"><span class="tg">録画面接</span>応募から面接まで、スマホで約<?php echo (int) zaito_video_total_minutes( $zaito_fj['post_id'] ); ?>分</p><?php endif; ?>
+      <?php if ( $zaito_fvq ) : ?><p class="pt"><span class="tg">録画面接</span>応募から面接まで、<span class="nw">スマホで約<?php echo (int) zaito_video_total_minutes( $zaito_fj['post_id'] ); ?>分</span></p><?php endif; ?>
       <div class="ft">
         <p class="pay"><?php echo $zaito_fp ? '<span>' . esc_html( $zaito_fp[0] ) . '</span><b>' . esc_html( $zaito_fp[1] ) . '</b><span>' . esc_html( $zaito_fp[2] ) . '</span>' : '<b>' . esc_html( $zaito_fj['pay'] ) . '</b>'; ?></p>
         <a class="btn btn-p" href="<?php echo esc_url( zaito_remote_url( $zaito_fj['slug'] ) ); ?>">求人を見る</a>
