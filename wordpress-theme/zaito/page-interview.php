@@ -98,21 +98,7 @@ zaito_biz_head( '動画で質問に答える' );
 .iv-err{color:#C62828;font-size:14px;line-height:1.6;margin-top:8px}
 .iv-bar{height:8px;border-radius:999px;background:#E6EAF3;overflow:hidden;margin:10px 0 4px}
 .iv-bar i{display:block;height:100%;width:0;background:#3D5AFE}
-.iv-hero{border:1.5px solid #3D5AFE}
-.iv .iv-eyebrow{margin:0 0 2px;font-size:13px;font-weight:700;color:#3D5AFE}
-.iv h1.iv-big{font-size:26px;line-height:1.35;margin:0 0 10px}
-.iv h1.iv-big span{color:#3D5AFE}
-.iv .iv-lead{font-size:16px}
-.iv-stats{display:flex;gap:8px;margin:0 0 12px}
-.iv .iv-stats p{flex:1;margin:0;padding:10px 12px;border-radius:12px;background:#EEF1FF;display:flex;flex-direction:column;gap:2px}
-.iv-stats small{font-size:12px;color:#6B7590;font-weight:700}
-.iv-stats b{font-size:20px;color:#0B1530}
-.iv .iv-lead b{color:#0B1530}
-.iv .iv-resume{font-size:14px;font-weight:700;color:#1A7F55}
-.iv-points{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:10px}
-.iv-points li{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.7}
-.iv-points .ms{flex:none;font-size:22px;color:#3D5AFE;margin-top:2px}
-.iv-points b{color:#0B1530}
+.iv .iv-points{margin:0 0 12px;padding:0 0 0 1.2em;font-size:15px;line-height:1.8}
 </style>
 <main class="iv">
 
@@ -127,25 +113,23 @@ zaito_biz_head( '動画で質問に答える' );
   $zaito_rng  = $zaito_secs ? ( min( $zaito_secs ) === max( $zaito_secs ) ? max( $zaito_secs ) . '秒' : min( $zaito_secs ) . '〜' . max( $zaito_secs ) . '秒' ) : '';
   ?>
   <div id="s-intro">
-    <div class="iv-card iv-hero">
-      <p class="iv-eyebrow">応募の最後のステップです</p>
-      <h1 class="iv-big">ここから<span>録画面接</span>です</h1>
-      <div class="iv-stats"><p><small>質問</small><b>全部で<?php echo (int) $zaito_total; ?>問</b></p><?php if ( $zaito_min ) : ?><p><small>かかる時間</small><b>約<?php echo (int) $zaito_min; ?>分</b></p><?php endif; ?></div>
-      <p class="iv-lead"><b><?php echo esc_html( $zaito_company ); ?>からの質問<?php echo (int) $zaito_total; ?>問に、動画で答えてください。</b>答え終わると、応募が企業に届きます。</p>
-      <?php if ( $zaito_answered ) : ?><p class="iv-resume"><?php echo (int) $zaito_answered; ?>問は答え済みです。続きから始めます。</p><?php endif; ?>
-      <p class="iv-co">応募した求人：<?php echo esc_html( $zaito_job ? $zaito_job->post_title : '' ); ?></p>
+    <div class="iv-card">
+      <h1>録画面接</h1>
+      <p><?php echo esc_html( $zaito_company ); ?>からの質問に、動画で答えます。<b>全<?php echo (int) $zaito_total; ?>問<?php echo $zaito_min ? '・約' . (int) $zaito_min . '分' : ''; ?></b>です。答え終わると、応募が企業に届きます。</p>
+      <?php if ( $zaito_answered ) : ?><p><?php echo (int) $zaito_answered; ?>問は答え済みです。続きから始めます。</p><?php endif; ?>
+      <p class="iv-co" style="margin:0"><?php echo esc_html( $zaito_job ? $zaito_job->post_title : '' ); ?></p>
     </div>
     <div class="iv-card">
       <h2>答え方</h2>
       <ul class="iv-points">
-        <li><span class="ms" aria-hidden="true">record_voice_over</span><span>質問は<b>1問ずつ</b>画面に出て、読み上げられます。</span></li>
-        <li><span class="ms" aria-hidden="true">timer</span><span>考える時間は<b><?php echo (int) zaito_video_think_seconds(); ?>秒</b>、答える時間は<b>1問<?php echo esc_html( $zaito_rng ); ?></b>です。早く答え終わったら、ボタンで止められます。</span></li>
-        <li><span class="ms" aria-hidden="true">replay</span><span>撮り直しは<b>1問につき1回</b>できます。最初に、記録されない<b>練習の質問</b>が1問あります。</span></li>
+        <li>質問は1問ずつ画面に出て、読み上げられます。</li>
+        <li>考える時間は<?php echo (int) zaito_video_think_seconds(); ?>秒、答える時間は1問<?php echo esc_html( $zaito_rng ); ?>です。早く終わったら止められます。</li>
+        <li>撮り直しは1問1回までです。最初に練習の質問が1問あります（記録されません）。</li>
       </ul>
-      <p class="iv-note">静かで、顔が明るく映る場所で答えてください。通信の量は1問あたり5〜8MBほどです。</p>
+      <p class="iv-note">静かで明るい場所で答えてください。通信量は1問5〜8MBほどです。</p>
       <label class="iv-check"><input type="checkbox" id="agree">動画は<?php echo esc_html( $zaito_company ); ?>とzaitoの運営だけが見られ、応募から30日（<?php echo esc_html( zaito_video_expire_label( $zaito_app ) ); ?>）で自動で消えることを確認しました。</label>
-      <button type="button" class="iv-btn" id="startBtn" disabled><span class="ms" aria-hidden="true">videocam</span>録画面接をはじめる</button>
-      <p class="iv-note" style="margin-top:10px">今は答えずに、あとでマイページの「応募した求人」から続けることもできます。<b>答え終わるまで、応募は企業に届きません。</b></p>
+      <button type="button" class="iv-btn" id="startBtn" disabled>録画面接をはじめる</button>
+      <p class="iv-note" style="margin-top:10px">あとで、マイページの「応募した求人」から続けることもできます。答え終わるまで、応募は企業に届きません。</p>
     </div>
   </div>
 
