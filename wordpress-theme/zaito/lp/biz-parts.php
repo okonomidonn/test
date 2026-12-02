@@ -35,7 +35,7 @@ if ( ! function_exists( 'zaito_biz_head' ) ) {
         ?>
 <header class="biz-hd"><div class="wrap">
   <a class="logo" href="<?php echo esc_url( home_url( '/company/' ) ); ?>" aria-label="zaito 企業向けホームへ">za<span>i</span>to</a>
-  <span class="for">企業の方</span>
+  <span class="for">企業向け管理画面</span>
   <div class="who"><span class="nm"><b><?php echo esc_html( zaito_company_name( $user->ID ) ); ?></b> 様</span>
     <a href="<?php echo esc_url( home_url( '/' ) ); ?>" target="_blank" rel="noopener"><span class="ms" aria-hidden="true">open_in_new</span>サイトを見る</a>
     <a href="<?php echo esc_url( wp_logout_url( home_url( '/company-login/' ) ) ); ?>"><span class="ms" aria-hidden="true">logout</span>ログアウト</a></div>
