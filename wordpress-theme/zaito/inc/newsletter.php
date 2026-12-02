@@ -313,16 +313,67 @@ function zaito_nl_build_html( $subject, $intro, $slugs, $campaign, $member = 0 )
     $in_intro = zaito_nl_intro_slugs( $intro );
     $slugs    = array_values( array_diff( $slugs, $in_intro ) );
     $btn      = function ( $url, $label ) use ( $e ) {
-        return '<tr><td align="center" style="padding:8px 28px 20px;"><a href="' . esc_url( $url ) . '" style="display:inline-block;padding:15px 32px;border-radius:12px;background:#3D5AFE;color:#FFFFFF;font-size:16px;font-weight:800;text-decoration:none;">' . $e( $label ) . '</a></td></tr>';
+        return '<tr><td align="center" style="padding:6px 22px 18px;"><a href="' . esc_url( $url ) . '" style="display:block;padding:15px 16px;border-radius:12px;background:#3D5AFE;color:#FFFFFF;font-size:16px;font-weight:800;text-align:center;text-decoration:none;">' . $e( $label ) . '</a></td></tr>';
     };
     $rows  = '';
     $lines = preg_split( '/\r\n|\n/', trim( (string) $intro ) );
     $para  = array();
+    // 段落ごとに、行の種類で見た目を変える（スマホの細い画面でも、折り返しで崩れて見えないように）。
+    // ＼…／ の行は見出し、▼ の行は小見出し、✓ の行はチェックの列と文の列に分けて、折り返した行が文の頭にそろうようにする。
     $flush = function () use ( &$para, &$rows, $e ) {
-        if ( $para ) {
-            $rows .= '<tr><td style="padding:0 28px 14px;font-size:15px;line-height:1.8;color:#3A4563;">' . implode( '<br>', array_map( $e, $para ) ) . '</td></tr>';
-            $para = array();
+        if ( ! $para ) {
+            return;
         }
+        $checks = array();
+        $plain  = array();
+        $out    = '';
+        // 1文ずつ別の行にする（<br> でつなぐより、折り返したときに文の切れ目が分かりやすい）。
+        $emit_plain = function () use ( &$plain, &$out, $e ) {
+            foreach ( $plain as $pl ) {
+                $out .= '<p style="margin:0 0 6px;font-size:15px;line-height:1.7;color:#3A4563;">' . $e( $pl ) . '</p>';
+            }
+            $plain = array();
+        };
+        $after_head = false;
+        $emit_checks = function () use ( &$checks, &$out, $e ) {
+            if ( $checks ) {
+                $out .= '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 6px;">';
+                foreach ( $checks as $c ) {
+                    $out .= '<tr><td valign="top" style="width:22px;padding:2px 0;font-size:15px;line-height:1.7;color:#3D5AFE;font-weight:800;">✓</td><td style="padding:2px 0;font-size:15px;line-height:1.7;color:#0B1530;font-weight:700;">' . $e( $c ) . '</td></tr>';
+                }
+                $out   .= '</table>';
+                $checks = array();
+            }
+        };
+        foreach ( $para as $l ) {
+            $t = trim( $l );
+            if ( preg_match( '/^[✓✔]\s*(.+)$/u', $t, $m ) ) {
+                $emit_plain();
+                $checks[] = $m[1];
+            } elseif ( preg_match( '/^＼\s*(.+?)\s*／$/u', $t, $m ) ) {
+                $emit_plain();
+                $emit_checks();
+                $out .= '<p style="margin:0 0 8px;font-size:18px;line-height:1.5;font-weight:800;color:#0B1530;">' . $e( $m[1] ) . '</p>';
+            } elseif ( preg_match( '/^▼\s*(.+)$/u', $t, $m ) ) {
+                $emit_plain();
+                $emit_checks();
+                $out .= '<p style="margin:0 0 4px;font-size:13px;line-height:1.6;font-weight:800;color:#3D5AFE;">' . $e( $m[1] ) . '</p>';
+                $after_head = true;
+                continue;
+            } elseif ( $after_head ) {
+                // ▼ の小見出しのすぐ下の行（求人の名前など）は、太く大きく出す。
+                $emit_checks();
+                $out .= '<p style="margin:0 0 8px;font-size:16px;line-height:1.55;font-weight:800;color:#0B1530;">' . $e( $t ) . '</p>';
+            } else {
+                $emit_checks();
+                $plain[] = $t;
+            }
+            $after_head = false;
+        }
+        $emit_plain();
+        $emit_checks();
+        $rows .= '<tr><td style="padding:0 22px 14px;">' . $out . '</td></tr>';
+        $para  = array();
     };
     foreach ( $lines as $line ) {
         if ( preg_match( '/^\s*\{JOB:([a-z0-9-]+)\}\s*$/', $line, $m ) ) {
@@ -345,27 +396,27 @@ function zaito_nl_build_html( $subject, $intro, $slugs, $campaign, $member = 0 )
     }
     $flush();
     if ( $slugs ) {
-        $rows .= '<tr><td style="padding:12px 28px 8px;font-size:13px;font-weight:800;color:#6B7590;border-top:1px solid #E3E7EF;">' . ( $in_intro ? 'ほかの新しい在宅求人' : '新しく載った在宅求人' ) . '</td></tr>';
+        $rows .= '<tr><td style="padding:12px 22px 8px;font-size:13px;font-weight:800;color:#6B7590;border-top:1px solid #E3E7EF;">' . ( $in_intro ? 'ほかの新しい在宅求人' : '新しく載った在宅求人' ) . '</td></tr>';
         foreach ( $slugs as $slug ) {
             $j = zaito_remote_job( $slug );
             if ( ! $j ) {
                 continue;
             }
-            $rows .= '<tr><td style="padding:8px 28px 4px;font-size:16px;font-weight:800;line-height:1.5;"><a href="' . esc_url( zaito_nl_job_url( $slug, $campaign, $member ) ) . '" style="color:#0B1530;text-decoration:none;">' . $e( $j['title'] ) . '</a></td></tr>'
-                . '<tr><td style="padding:0 28px 14px;font-size:13px;line-height:1.7;color:#6B7590;">' . $e( $j['company'] ) . '<br>報酬：' . $e( $j['pay'] ? $j['pay'] : '募集ページで確認' ) . ( $j['hours'] ? '<br>働き方：' . $e( $j['hours'] ) : '' ) . '</td></tr>';
+            $rows .= '<tr><td style="padding:8px 22px 4px;font-size:16px;font-weight:800;line-height:1.5;"><a href="' . esc_url( zaito_nl_job_url( $slug, $campaign, $member ) ) . '" style="color:#0B1530;text-decoration:none;">' . $e( $j['title'] ) . '</a></td></tr>'
+                . '<tr><td style="padding:0 22px 14px;font-size:13px;line-height:1.7;color:#6B7590;">' . $e( $j['company'] ) . '<br>報酬：' . $e( $j['pay'] ? $j['pay'] : '募集ページで確認' ) . ( $j['hours'] ? '<br>働き方：' . $e( $j['hours'] ) : '' ) . '</td></tr>';
         }
     }
-    $rows .= '<tr><td style="padding:4px 28px 24px;font-size:14px;"><a href="' . esc_url( zaito_nl_job_url( '', $campaign, $member ) ) . '" style="color:#3D5AFE;">すべての在宅求人を見る</a></td></tr>';
+    $rows .= '<tr><td style="padding:4px 22px 24px;font-size:14px;"><a href="' . esc_url( zaito_nl_job_url( '', $campaign, $member ) ) . '" style="color:#3D5AFE;">すべての在宅求人を見る</a></td></tr>';
     $foot = 'このメールは、zaitoに登録したメールアドレスにお送りしています。'
         . ( $member ? '<br><a href="' . esc_url( zaito_nl_mypage_url( $campaign, $member ) ) . '" style="color:#6B7590;">希望条件の変更・保存した求人（マイページ）</a>' : '' )
         . '<br><a href="{UNSUB}" style="color:#6B7590;">配信を停止する</a>（このメールに「配信停止」と返信していただいても停止できます）';
     return '<!doctype html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $e( $subject ) . '</title></head>'
         . '<body style="margin:0;padding:0;background:#F6F7FA;">'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F7FA;"><tr><td align="center" style="padding:32px 16px;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F7FA;"><tr><td align="center" style="padding:20px 10px;">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border-radius:16px;font-family:\'Hiragino Sans\',\'Noto Sans JP\',Meiryo,sans-serif;color:#0B1530;">'
-        . '<tr><td style="padding:28px 28px 18px;font-size:22px;font-weight:800;letter-spacing:.02em;">za<span style="color:#3D5AFE;">i</span>to</td></tr>'
+        . '<tr><td style="padding:24px 22px 16px;font-size:22px;font-weight:800;letter-spacing:.02em;">za<span style="color:#3D5AFE;">i</span>to</td></tr>'
         . $rows
-        . '<tr><td style="padding:16px 28px 28px;font-size:12px;line-height:1.7;color:#6B7590;border-top:1px solid #E3E7EF;">' . $foot . '</td></tr>'
+        . '<tr><td style="padding:16px 22px 24px;font-size:12px;line-height:1.7;color:#6B7590;border-top:1px solid #E3E7EF;">' . $foot . '</td></tr>'
         . '</table>'
         . '<p style="margin:16px 0 0;font-family:sans-serif;font-size:12px;line-height:1.7;color:#6B7590;">zaito（ザイト）大学生専門の完全在宅バイト求人サイト<br>運営：zaito 運営事務局</p>'
         . '</td></tr></table></body></html>';
