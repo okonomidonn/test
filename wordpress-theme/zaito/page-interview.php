@@ -99,16 +99,14 @@ zaito_biz_head( '動画で質問に答える' );
 .iv-bar{height:8px;border-radius:999px;background:#E6EAF3;overflow:hidden;margin:10px 0 4px}
 .iv-bar i{display:block;height:100%;width:0;background:#3D5AFE}
 .iv-hero{border:1.5px solid #3D5AFE}
-.iv-prog{list-style:none;margin:0 0 16px;padding:0;display:flex;gap:6px}
-.iv-prog li{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:10px;background:#F4F6FA;color:#6B7590;font-size:12px;font-weight:700;text-align:center;line-height:1.3}
-.iv-prog li .ms{font-size:20px}
-.iv-prog li small{font-size:11px;font-weight:700}
-.iv-prog li.ok{color:#1A7F55;background:#EEF9F3}
-.iv-prog li.now{color:#fff;background:#3D5AFE}
 .iv .iv-eyebrow{margin:0 0 2px;font-size:13px;font-weight:700;color:#3D5AFE}
 .iv h1.iv-big{font-size:26px;line-height:1.35;margin:0 0 10px}
 .iv h1.iv-big span{color:#3D5AFE}
 .iv .iv-lead{font-size:16px}
+.iv-stats{display:flex;gap:8px;margin:0 0 12px}
+.iv .iv-stats p{flex:1;margin:0;padding:10px 12px;border-radius:12px;background:#EEF1FF;display:flex;flex-direction:column;gap:2px}
+.iv-stats small{font-size:12px;color:#6B7590;font-weight:700}
+.iv-stats b{font-size:20px;color:#0B1530}
 .iv .iv-lead b{color:#0B1530}
 .iv .iv-resume{font-size:14px;font-weight:700;color:#1A7F55}
 .iv-points{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:10px}
@@ -130,14 +128,10 @@ zaito_biz_head( '動画で質問に答える' );
   ?>
   <div id="s-intro">
     <div class="iv-card iv-hero">
-      <ol class="iv-prog" aria-label="応募の進み具合">
-        <li class="ok"><span class="ms" aria-hidden="true">check_circle</span>応募フォーム</li>
-        <li class="now"><span class="ms" aria-hidden="true">videocam</span>録画面接<small>いまここ</small></li>
-        <li><span class="ms" aria-hidden="true">chat</span>企業から連絡</li>
-      </ol>
       <p class="iv-eyebrow">応募の最後のステップです</p>
       <h1 class="iv-big">ここから<span>録画面接</span>です</h1>
-      <p class="iv-lead"><b><?php echo esc_html( $zaito_company ); ?>からの質問<?php echo (int) $zaito_total; ?>問に、動画で答えてください。</b>答え終わると、応募が企業に届きます<?php echo $zaito_min ? '（全部で<b>約' . (int) $zaito_min . '分</b>）' : ''; ?>。</p>
+      <div class="iv-stats"><p><small>質問</small><b>全部で<?php echo (int) $zaito_total; ?>問</b></p><?php if ( $zaito_min ) : ?><p><small>かかる時間</small><b>約<?php echo (int) $zaito_min; ?>分</b></p><?php endif; ?></div>
+      <p class="iv-lead"><b><?php echo esc_html( $zaito_company ); ?>からの質問<?php echo (int) $zaito_total; ?>問に、動画で答えてください。</b>答え終わると、応募が企業に届きます。</p>
       <?php if ( $zaito_answered ) : ?><p class="iv-resume"><?php echo (int) $zaito_answered; ?>問は答え済みです。続きから始めます。</p><?php endif; ?>
       <p class="iv-co">応募した求人：<?php echo esc_html( $zaito_job ? $zaito_job->post_title : '' ); ?></p>
     </div>
