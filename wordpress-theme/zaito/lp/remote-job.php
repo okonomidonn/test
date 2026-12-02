@@ -155,11 +155,25 @@ zaito_remote_head( $zaito_title, $zaito_desc, zaito_remote_url( $zaito_j['slug']
 
       <section class="blk">
         <h2>応募の流れ</h2>
-        <ol class="steps">
-          <li>「この求人に応募する」を押す（はじめての方はメールアドレスで無料登録）</li>
-          <li>応募フォームで、自己紹介と応募の理由を送る</li>
-          <li><?php echo esc_html( $zaito_j['company'] ); ?>と、zaitoのメッセージでやりとりする（面接はZoomなどのオンラインです）</li>
+        <?php
+        // 録画面接のある求人は、質問の数と答える時間も書く（inc/video-interview.php）。
+        $zaito_vq  = function_exists( 'zaito_video_job_questions' ) ? zaito_video_job_questions( $zaito_j['post_id'] ) : array();
+        $zaito_vs  = $zaito_vq ? zaito_video_job_seconds( $zaito_j['post_id'] ) : array();
+        $zaito_vsl = $zaito_vs ? ( min( $zaito_vs ) === max( $zaito_vs ) ? max( $zaito_vs ) . '秒' : min( $zaito_vs ) . '〜' . max( $zaito_vs ) . '秒' ) : '';
+        $zaito_img = function ( $f, $alt ) {
+            return '<img src="' . esc_url( get_template_directory_uri() . '/assets/flow/' . $f ) . '" alt="' . esc_attr( $alt ) . '" width="600" loading="lazy" decoding="async">';
+        };
+        ?>
+        <p class="aflow-lead">応募から面接まで、すべてzaitoの中で進みます。スマホだけでも大丈夫です。</p>
+        <ol class="aflow">
+          <li><div class="tx"><b>無料登録（はじめての方だけ）</b><p>「この求人に応募する」を押して、お名前・学校名・メールアドレスを入れます。登録が終わると、そのまま応募フォームが開きます。</p></div><?php echo $zaito_img( '1-signup.webp', '無料登録の画面' ); // エスケープ済み ?></li>
+          <li><div class="tx"><b>応募フォームを送る</b><p>氏名・生年月日・お住まいの都道府県・電話番号・在学状況などを入れて送ります。電話番号は、企業が面接の日程などを連絡するときに使います。メールアドレスは企業には送られません。</p></div><?php echo $zaito_img( '2-apply.webp', '応募フォームの画面' ); // エスケープ済み ?></li>
+          <?php if ( $zaito_vq ) : ?>
+          <li><div class="tx"><b>録画面接に答える（<?php echo count( $zaito_vq ); ?>問）</b><p>応募フォームを送ると、録画面接に進みます。質問は1問ずつ画面に出て読み上げられ、考える時間<?php echo (int) zaito_video_think_seconds(); ?>秒のあと、<?php echo esc_html( $zaito_vsl ); ?>で答えます。最初に記録されない練習の質問があり、撮り直しも1問につき1回できます。</p><p>動画は<?php echo esc_html( $zaito_j['company'] ); ?>とzaitoの運営だけが見られ、応募から<?php echo (int) zaito_video_keep_days(); ?>日で自動で消えます。動画を送り終えると、応募が企業に届きます。</p></div><?php echo $zaito_img( '3-video.webp', '録画面接の画面' ); // エスケープ済み ?></li>
+          <?php endif; ?>
+          <li><div class="tx"><b>企業とメッセージでやりとり</b><p><?php echo esc_html( $zaito_j['company'] ); ?>から、zaitoのメッセージで連絡が届きます。届いたときはメールでもお知らせします。面接や面談は、Zoomなどのオンラインで行います。</p></div><?php echo $zaito_img( '4-message.webp', 'メッセージの画面' ); // エスケープ済み ?></li>
         </ol>
+        <p class="aflow-note">画面は見本です。</p>
       </section>
 
       <section class="blk">
