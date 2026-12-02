@@ -1,6 +1,6 @@
-name: Prod newsletter test (新着メールの試しの1通を info@ にだけ送る)
+name: Newsletter test (新着メールの試しの1通を info@ にだけ送る)
 
-# 本番のサーバーから、sales/newsletter/ の文面で、新着メールと同じ形の試しの1通を info@zaito-work.com にだけ送る。
+# TARGET のサーバー（staging か production）から、sales/newsletter/ の文面で、新着メールと同じ形の試しの1通を info@zaito-work.com にだけ送る。
 # 登録者には送らない。リンクは本番の求人ページ（計測の配信IDは test）。
 on:
   push:
@@ -16,6 +16,7 @@ jobs:
     env:
       FILE: sales/newsletter/2026-12-03_録画面接_SLJ.txt
       SLUGS: d523
+      TARGET: staging # 本番の仕組みに反映するまでは staging で見た目を確かめる（試験環境のメールは info@ にだけ届く）
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -41,13 +42,28 @@ jobs:
           $subject = %s;
           $intro   = %s;
           $slugs   = %s;
-          $intro = preg_replace_callback( '/\\\\{JOB:([a-z0-9-]+)\\\\}/', function ( $m ) { return zaito_remote_job( $m[1] ) ? zaito_nl_job_url( $m[1], 'test', 0 ) : ''; }, $intro );
+          // 試験環境には本番の求人（d523）がないので、同じ中身の試験用の求人（Sales Link Japan）に置き換える。
+          if ( defined( 'ZAITO_STAGING' ) && ZAITO_STAGING && function_exists( 'zaito_staging_slj_seed' ) ) {
+              $g = zaito_staging_slj_seed();
+              $s = zaito_direct_slug( $g['job'] );
+              foreach ( $slugs as $k => $v ) { if ( ! zaito_remote_job( $v ) ) { $intro = str_replace( '{JOB:' . $v . '}', '{JOB:' . $s . '}', $intro ); $slugs[ $k ] = $s; } }
+          }
           $body = zaito_nl_build_body( $intro, $slugs, 'test', 0 );
-          $ok = zaito_nl_send_one( 'info@zaito-work.com', $subject, $body, home_url( '/' ) );
+          $html = function_exists( 'zaito_nl_build_html' ) ? zaito_nl_build_html( $subject, $intro, $slugs, 'test', 0 ) : '';
+          echo ( $html ? 'HTML版：あり' : 'HTML版：なし（この環境の仕組みが古い）' ) . "\\n";
+          $ok = zaito_nl_send_one( 'info@zaito-work.com', $subject, $body, set_url_scheme( home_url( '/' ), 'https' ), $html );
           echo ( $ok ? '送信した：' : '送れなかった：' ) . "info@zaito-work.com\\n";
           echo '件名：' . $subject . "\\n";
           echo ( false === strpos( $body, '{JOB:' ) ? 'リンクの置き換え：OK' : 'リンクの置き換え：NG' ) . "\\n";
           """ % (json.dumps(subject, ensure_ascii=False), json.dumps(intro, ensure_ascii=False), json.dumps(os.environ['SLUGS'].split(',')))
           open('/tmp/nl.php', 'w', encoding='utf-8').write('\n'.join(l[10:] if l.startswith('          ') else l for l in code.split('\n')))
           PY
-          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=zaito-work.com/public_html eval-file -" < /tmp/nl.php
+          if [ "$TARGET" = "production" ]; then WP=zaito-work.com/public_html; else WP=zaito-work.com/public_html/staging.zaito-work.com; fi
+          # 試験環境は、テーマの反映（同じ push の deploy-staging）が終わるまで少し待つ。
+          if [ "$TARGET" = "staging" ]; then
+            for i in $(seq 1 30); do
+              ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "grep -q zaito_nl_build_html $WP/wp-content/themes/zaito/inc/newsletter.php" && break
+              sleep 20
+            done
+          fi
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=$WP eval-file -" < /tmp/nl.php

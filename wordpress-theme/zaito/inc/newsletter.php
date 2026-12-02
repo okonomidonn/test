@@ -56,7 +56,7 @@ function zaito_nl_unsub_url( $id, $campaign = '' ) {
     if ( '' !== $campaign ) {
         $args['c'] = $campaign;
     }
-    return add_query_arg( $args, home_url( '/' ) );
+    return set_url_scheme( add_query_arg( $args, home_url( '/' ) ), 'https' );
 }
 
 function zaito_nl_mark_unsubscribed( $id ) {
@@ -246,26 +246,37 @@ function zaito_nl_job_url( $slug, $campaign, $member = 0 ) {
         $args['m']  = (int) $member;
         $args['s']  = zaito_nl_link_sig( $campaign, $member );
     }
-    return add_query_arg( $args, '' === $slug ? home_url( '/' ) : zaito_remote_url( $slug ) );
+    // サーバーの中（コマンド）から送ると http になることがあるので、メールのリンクは https にそろえる。
+    return set_url_scheme( add_query_arg( $args, '' === $slug ? home_url( '/' ) : zaito_remote_url( $slug ) ), 'https' );
 }
 
 function zaito_nl_mypage_url( $campaign, $member ) {
-    return add_query_arg( array( 'nl' => $campaign, 'm' => (int) $member, 's' => zaito_nl_link_sig( $campaign, $member ) ), home_url( '/mypage/' ) );
+    return set_url_scheme( add_query_arg( array( 'nl' => $campaign, 'm' => (int) $member, 's' => zaito_nl_link_sig( $campaign, $member ) ), home_url( '/mypage/' ) ), 'https' );
 }
 
 /**
  * 本文。{UNSUB} は送るときに一人ずつの停止リンクに置き換える。
  */
+function zaito_nl_intro_slugs( $intro ) {
+    preg_match_all( '/\{JOB:([a-z0-9-]+)\}/', (string) $intro, $m );
+    return array_values( array_unique( $m[1] ) );
+}
+
 function zaito_nl_build_body( $intro, $slugs, $campaign, $member = 0 ) {
     $host = preg_replace( '/^www\./', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
     // 冒頭の文に {JOB:求人のスラッグ} と書くと、その求人へのリンク（配信ごとの計測つき）に置き換える。例：{JOB:d523}
-    $intro = preg_replace_callback( '/\{JOB:([a-z0-9-]+)\}/', function ( $m ) use ( $campaign, $member ) {
+    // 冒頭の文で紹介した求人は、下の一覧には重ねて出さない。
+    $in_intro = zaito_nl_intro_slugs( $intro );
+    $slugs    = array_values( array_diff( $slugs, $in_intro ) );
+    $intro    = preg_replace_callback( '/\{JOB:([a-z0-9-]+)\}/', function ( $m ) use ( $campaign, $member ) {
         return zaito_remote_job( $m[1] ) ? zaito_nl_job_url( $m[1], $campaign, $member ) : '';
     }, (string) $intro );
-    $body = trim( $intro ) . "\n\n"
-        . "━━━━━━━━━━━━━━━━\n"
-        . "新しく載った在宅求人\n"
-        . "━━━━━━━━━━━━━━━━\n\n";
+    $body = trim( $intro ) . "\n\n";
+    if ( $slugs ) {
+        $body .= "━━━━━━━━━━━━━━━━\n"
+            . ( $in_intro ? "ほかの新しい在宅求人\n" : "新しく載った在宅求人\n" )
+            . "━━━━━━━━━━━━━━━━\n\n";
+    }
     foreach ( $slugs as $slug ) {
         $j = zaito_remote_job( $slug );
         if ( ! $j ) {
@@ -282,25 +293,104 @@ function zaito_nl_build_body( $intro, $slugs, $campaign, $member = 0 ) {
     $body .= "すべての在宅求人を見る\n"
         . zaito_nl_job_url( '', $campaign, $member ) . "\n\n"
         . "──────────\n"
-        . "このメールは、zaitoに登録したメールアドレスに、登録時に答えていただいた希望に合う求人をお送りしています。\n"
+        . "このメールは、zaitoに登録したメールアドレスにお送りしています。\n"
         . ( $member ? "希望条件の変更・保存した求人（マイページ）\n" . zaito_nl_mypage_url( $campaign, $member ) . "\n" : '' )
         . "配信を停止する: {UNSUB}\n"
         . "（このメールに「配信停止」と返信していただいても停止できます）\n\n"
         . "zaito（ザイト）大学生専門の完全在宅バイト求人サイト\n"
         . "運営：zaito 運営事務局\n"
-        . home_url( '/' ) . "\n"
+        . set_url_scheme( home_url( '/' ), 'https' ) . "\n"
         . 'お問い合わせ: info@' . $host . "\n";
     return $body;
 }
 
-function zaito_nl_send_one( $to, $subject, $body, $unsub_url ) {
+/**
+ * HTML版の本文（ボタンつき）。テキスト版（zaito_nl_build_body）と同じ中身を、確認メールと同じ見た目で出す。
+ * 冒頭の文の {JOB:スラッグ} の行はボタンにする。そのすぐ上の行が「▶」で始まるときは、その文をボタンの文字にする。
+ */
+function zaito_nl_build_html( $subject, $intro, $slugs, $campaign, $member = 0 ) {
+    $e        = 'esc_html';
+    $in_intro = zaito_nl_intro_slugs( $intro );
+    $slugs    = array_values( array_diff( $slugs, $in_intro ) );
+    $btn      = function ( $url, $label ) use ( $e ) {
+        return '<tr><td align="center" style="padding:8px 28px 20px;"><a href="' . esc_url( $url ) . '" style="display:inline-block;padding:15px 32px;border-radius:12px;background:#3D5AFE;color:#FFFFFF;font-size:16px;font-weight:800;text-decoration:none;">' . $e( $label ) . '</a></td></tr>';
+    };
+    $rows  = '';
+    $lines = preg_split( '/\r\n|\n/', trim( (string) $intro ) );
+    $para  = array();
+    $flush = function () use ( &$para, &$rows, $e ) {
+        if ( $para ) {
+            $rows .= '<tr><td style="padding:0 28px 14px;font-size:15px;line-height:1.8;color:#3A4563;">' . implode( '<br>', array_map( $e, $para ) ) . '</td></tr>';
+            $para = array();
+        }
+    };
+    foreach ( $lines as $line ) {
+        if ( preg_match( '/^\s*\{JOB:([a-z0-9-]+)\}\s*$/', $line, $m ) ) {
+            $label = '求人を見る';
+            if ( $para && preg_match( '/^[▶▼►]\s*(.+)$/u', end( $para ), $lm ) ) {
+                $label = $lm[1];
+                array_pop( $para );
+            }
+            $flush();
+            if ( zaito_remote_job( $m[1] ) ) {
+                $rows .= $btn( zaito_nl_job_url( $m[1], $campaign, $member ), $label );
+            }
+            continue;
+        }
+        if ( '' === trim( $line ) ) {
+            $flush();
+            continue;
+        }
+        $para[] = $line;
+    }
+    $flush();
+    if ( $slugs ) {
+        $rows .= '<tr><td style="padding:12px 28px 8px;font-size:13px;font-weight:800;color:#6B7590;border-top:1px solid #E3E7EF;">' . ( $in_intro ? 'ほかの新しい在宅求人' : '新しく載った在宅求人' ) . '</td></tr>';
+        foreach ( $slugs as $slug ) {
+            $j = zaito_remote_job( $slug );
+            if ( ! $j ) {
+                continue;
+            }
+            $rows .= '<tr><td style="padding:8px 28px 4px;font-size:16px;font-weight:800;line-height:1.5;"><a href="' . esc_url( zaito_nl_job_url( $slug, $campaign, $member ) ) . '" style="color:#0B1530;text-decoration:none;">' . $e( $j['title'] ) . '</a></td></tr>'
+                . '<tr><td style="padding:0 28px 14px;font-size:13px;line-height:1.7;color:#6B7590;">' . $e( $j['company'] ) . '<br>報酬：' . $e( $j['pay'] ? $j['pay'] : '募集ページで確認' ) . ( $j['hours'] ? '<br>働き方：' . $e( $j['hours'] ) : '' ) . '</td></tr>';
+        }
+    }
+    $rows .= '<tr><td style="padding:4px 28px 24px;font-size:14px;"><a href="' . esc_url( zaito_nl_job_url( '', $campaign, $member ) ) . '" style="color:#3D5AFE;">すべての在宅求人を見る</a></td></tr>';
+    $foot = 'このメールは、zaitoに登録したメールアドレスにお送りしています。'
+        . ( $member ? '<br><a href="' . esc_url( zaito_nl_mypage_url( $campaign, $member ) ) . '" style="color:#6B7590;">希望条件の変更・保存した求人（マイページ）</a>' : '' )
+        . '<br><a href="{UNSUB}" style="color:#6B7590;">配信を停止する</a>（このメールに「配信停止」と返信していただいても停止できます）';
+    return '<!doctype html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $e( $subject ) . '</title></head>'
+        . '<body style="margin:0;padding:0;background:#F6F7FA;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F7FA;"><tr><td align="center" style="padding:32px 16px;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border-radius:16px;font-family:\'Hiragino Sans\',\'Noto Sans JP\',Meiryo,sans-serif;color:#0B1530;">'
+        . '<tr><td style="padding:28px 28px 18px;font-size:22px;font-weight:800;letter-spacing:.02em;">za<span style="color:#3D5AFE;">i</span>to</td></tr>'
+        . $rows
+        . '<tr><td style="padding:16px 28px 28px;font-size:12px;line-height:1.7;color:#6B7590;border-top:1px solid #E3E7EF;">' . $foot . '</td></tr>'
+        . '</table>'
+        . '<p style="margin:16px 0 0;font-family:sans-serif;font-size:12px;line-height:1.7;color:#6B7590;">zaito（ザイト）大学生専門の完全在宅バイト求人サイト<br>運営：zaito 運営事務局</p>'
+        . '</td></tr></table></body></html>';
+}
+
+function zaito_nl_send_one( $to, $subject, $body, $unsub_url, $html = '' ) {
     $host    = preg_replace( '/^www\./', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
     $headers = array(
         'From: zaito <info@' . $host . '>',
         'List-Unsubscribe: <' . $unsub_url . '>',
         'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
     );
-    return wp_mail( $to, $subject, str_replace( '{UNSUB}', $unsub_url, $body ), $headers );
+    $text = str_replace( '{UNSUB}', $unsub_url, $body );
+    if ( '' === $html ) {
+        return wp_mail( $to, $subject, $text, $headers );
+    }
+    // HTML（ボタンつき）とテキストの両方を送る。HTMLを表示できないメールソフトではテキストが出る。
+    $alt = function ( $mailer ) use ( $text ) {
+        $mailer->AltBody = $text;
+    };
+    add_action( 'phpmailer_init', $alt );
+    $headers[] = 'Content-Type: text/html; charset=UTF-8';
+    $sent      = wp_mail( $to, $subject, str_replace( '{UNSUB}', esc_url( $unsub_url ), $html ), $headers );
+    remove_action( 'phpmailer_init', $alt );
+    return $sent;
 }
 
 /* ---------- 管理画面 ---------- */
@@ -531,7 +621,8 @@ function zaito_nl_ajax_test() {
     if ( ! is_email( $to ) ) {
         wp_send_json_error( array( 'message' => 'テスト送信先のメールアドレスを確認してください' ), 400 );
     }
-    $ok = zaito_nl_send_one( $to, '［テスト］' . $subject, $body, home_url( '/' ) . '（テストのため停止リンクはありません）' );
+    list( $slugs, , , $intro, $campaign ) = zaito_nl_read_form();
+    $ok = zaito_nl_send_one( $to, '［テスト］' . $subject, $body, set_url_scheme( home_url( '/' ), 'https' ), zaito_nl_build_html( $subject, $intro, $slugs, $campaign ) );
     wp_send_json_success( array( 'message' => $ok ? $to . ' にテスト送信しました。届いたメールを確認してください。' : '送信に失敗しました（サーバーのメール設定を確認してください）' ) );
 }
 add_action( 'wp_ajax_zaito_nl_test', 'zaito_nl_ajax_test' );
@@ -589,7 +680,8 @@ function zaito_nl_ajax_batch() {
         }
         $subject = $c['match'] ? '【zaito】あなたの希望に合う在宅求人が' . count( $slugs ) . '件入りました' : $c['subject'];
         $body    = zaito_nl_build_body( $c['intro'], $slugs, $c['id'], $id );
-        if ( zaito_nl_send_one( $email, $subject, $body, zaito_nl_unsub_url( $id, $c['id'] ) ) ) {
+        $html    = zaito_nl_build_html( $subject, $c['intro'], $slugs, $c['id'], $id );
+        if ( zaito_nl_send_one( $email, $subject, $body, zaito_nl_unsub_url( $id, $c['id'] ), $html ) ) {
             $c['sent']++;
         } else {
             $c['failed']++;
