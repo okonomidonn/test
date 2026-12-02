@@ -50,8 +50,9 @@ jobs:
         run: |
           $SSHC "wp --path=$P eval-file -" <<'PHP'
           <?php
-          if ( defined( 'ZAITO_STAGING' ) && ZAITO_STAGING ) { echo "試験環境なので中止\n"; exit; }
-          if ( 'https://zaito-work.com' !== untrailingslashit( home_url() ) ) { echo "本番ではないので中止\n"; exit; }
+          if ( defined( 'ZAITO_STAGING' ) && ZAITO_STAGING ) { echo "試験環境なので中止\n"; exit( 1 ); }
+          echo "home: " . home_url() . "\n";
+          if ( 'zaito-work.com' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) { echo "本番ではないので中止\n"; exit( 1 ); }
 
           update_option( 'zaito_video_enabled', 1 );
           echo "録画面接: " . ( zaito_video_enabled() ? 'オン' : 'オフ' ) . "\n";
