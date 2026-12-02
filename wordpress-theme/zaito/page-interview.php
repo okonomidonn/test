@@ -58,7 +58,7 @@ zaito_biz_head( '動画で質問に答える' );
 .iv-flow b{flex:none;width:22px;height:22px;border-radius:999px;background:#EEF1FF;color:#3D5AFE;font-size:12px;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .iv-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;border:0;border-radius:14px;background:#3D5AFE;color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none;padding:0 16px}
 .iv-btn:disabled{opacity:.45;cursor:default}
-.iv-btn.sub{background:#fff;color:#0B1530;box-shadow:inset 0 0 0 1.5px #E3E7EF}
+.iv-btn.iv-sub{background:#fff;color:#0B1530;box-shadow:inset 0 0 0 1.5px #E3E7EF}
 .iv-btn.rec{background:#E5484D}
 .iv-btn:active:not(:disabled){transform:translateY(1px)}
 .iv-row{display:flex;gap:10px}
@@ -115,8 +115,8 @@ zaito_biz_head( '動画で質問に答える' );
       <h2>答え方</h2>
       <p>質問は、録画の直前に1問ずつ画面に出て、読み上げられます。考える時間が<?php echo (int) zaito_video_think_seconds(); ?>秒あり、答える時間は<?php echo (int) zaito_video_answer_seconds(); ?>秒です。撮り直しは1問につき1回までです。最初に、記録されない練習の質問が1問あります。</p>
       <p class="iv-note">静かで、顔が明るく映る場所で答えてください。通信の量は1問あたり5〜8MBほどです。</p>
-      <label class="iv-check"><input type="checkbox" id="agree">動画は<?php echo esc_html( $zaito_company ); ?>とzaitoの運営だけが見られ、応募から90日（<?php echo esc_html( zaito_video_expire_label( $zaito_app ) ); ?>）で自動で消えることを確認しました。</label>
-      <button type="button" class="iv-btn" id="startBtn" disabled>カメラを準備する</button>
+      <label class="iv-check"><input type="checkbox" id="agree">動画は<?php echo esc_html( $zaito_company ); ?>とzaitoの運営だけが見られ、応募から30日（<?php echo esc_html( zaito_video_expire_label( $zaito_app ) ); ?>）で自動で消えることを確認しました。</label>
+      <button type="button" class="iv-btn" id="startBtn" disabled>録画面接に進む</button>
       <p class="iv-note" style="margin-top:10px">今は答えずに、あとでマイページの「応募した求人」から続けることもできます。答え終わるまで、応募は企業に届きません。</p>
     </div>
   </div>
@@ -153,7 +153,7 @@ zaito_biz_head( '動画で質問に答える' );
     </div>
     <div id="qRec" hidden><button type="button" class="iv-btn" id="stopRec">答え終わった</button></div>
     <div id="qReview" hidden>
-      <div class="iv-row"><button type="button" class="iv-btn sub" id="retake">撮り直す</button><button type="button" class="iv-btn" id="nextQ">次へ</button></div>
+      <div class="iv-row"><button type="button" class="iv-btn iv-sub" id="retake">撮り直す</button><button type="button" class="iv-btn" id="nextQ">次へ</button></div>
       <p class="iv-note" id="retakeNote" style="margin-top:8px;text-align:center"></p>
     </div>
     <div id="qSend" hidden>
@@ -161,7 +161,7 @@ zaito_biz_head( '動画で質問に答える' );
       <div class="iv-bar"><i id="sendBar"></i></div>
     </div>
     <p class="iv-err" id="qErr" role="alert"></p>
-    <button type="button" class="iv-btn sub" id="resend" hidden>もう一度送る</button>
+    <button type="button" class="iv-btn iv-sub" id="resend" hidden>もう一度送る</button>
   </div>
 
   <!-- 4. 完了 -->
@@ -178,7 +178,7 @@ zaito_biz_head( '動画で質問に答える' );
     <h2>カメラを使えませんでした</h2>
     <p id="nocamWhy"></p>
     <p class="iv-note">iPhoneはSafari、AndroidはChromeで開き、カメラとマイクを「許可」にしてください。LINEやInstagramの中で開いたページでは使えないことがあります。</p>
-    <button type="button" class="iv-btn sub" id="retryCam">もう一度試す</button>
+    <button type="button" class="iv-btn iv-sub" id="retryCam">もう一度試す</button>
   </div>
 </main>
 <?php zaito_remote_footer(); ?>

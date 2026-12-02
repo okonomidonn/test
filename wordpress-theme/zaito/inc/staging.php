@@ -483,7 +483,7 @@ function zaito_staging_sample_application() {
 
 	// やりとり（メールは送らない）。
 	zaito_direct_add_message( $app, 'student', $ids['student'], 'テスト大学2年のテスト学生です。授業のあと、平日の夜に週2日ほど働けます。（サンプルの応募）', false );
-	zaito_direct_add_message( $app, 'student', $ids['student'], '動画で質問に答えました（' . count( $qs ) . '問）。', false );
+	zaito_direct_add_message( $app, 'student', $ids['student'], '録画面接（全' . count( $qs ) . '問）の回答を送りました。', false );
 	zaito_direct_add_message( $app, 'company', $ids['company'], (string) get_post_meta( $ids['job'], '_job_auto_reply_message', true ), false );
 	zaito_direct_add_message( $app, 'company', $ids['company'], "テスト 学生さん、動画の回答を拝見しました。ありがとうございます。\n15分ほどオンラインでお話ししたいのですが、次の日時でご都合はいかがでしょうか。\n・11月18日（水）19:00〜\n・11月19日（木）20:00〜\nZoomのURLは、日程が決まりましたらこちらでお送りします。", false );
 	zaito_direct_add_message( $app, 'student', $ids['student'], 'ご連絡ありがとうございます。11月18日（水）19:00からでお願いします。', false );

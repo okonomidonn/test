@@ -254,6 +254,8 @@ zaito_remote_head( $zaito_title, $zaito_desc, zaito_remote_url( $zaito_j['slug']
 <script>
 (function () {
   var slug = <?php echo wp_json_encode( $zaito_j['slug'] ); ?>;
+  // 直接掲載の求人は、登録したらそのまま応募フォームへ（希望の質問は応募フォームで聞くので出さない）。
+  var DIRECT = <?php echo $zaito_direct ? 'true' : 'false'; ?>;
   <?php echo zaito_remote_basic_check_js(); // 固定のJSのみ ?>
   var form = document.getElementById('zsignup');
   var err = document.getElementById('zerr');
@@ -317,6 +319,7 @@ zaito_remote_head( $zaito_title, $zaito_desc, zaito_remote_url( $zaito_j['slug']
         if (!res || !res.success) { throw new Error(res && res.data && res.data.message ? res.data.message : ''); }
         track('remote_apply_click', { job: slug });
         if (!res.data.created) { location.href = res.data.go; return; }
+        if (DIRECT) { track('sign_up', { method: 'remote' }); location.href = res.data.go; return; }
         // はじめて登録した人にだけ、任意のプロフィールを聞いてから応募ページへ進める。
         track('sign_up', { method: 'remote' });
         form.hidden = true;

@@ -224,7 +224,10 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
     await sp.locator('#zprofile').waitFor({ state: 'visible', timeout: 20000 });
     console.log(`   登録ボタンから質問の画面まで ${((Date.now() - t0) / 1000).toFixed(1)}秒`);
     const t1 = Date.now();
+    // 直接掲載の求人は、登録したらそのまま応募フォームへ進む（希望の質問は出ない）。
+    await sp.waitForURL(/\/apply\//, { timeout: 8000 }).catch(() => {});
     for (let k = 0; k < 8; k++) {
+      if (/\/apply\//.test(sp.url())) break;
       const save = sp.locator('#zprofile button', { hasText: '保存して応募ページへ進む' });
       if (await save.isVisible()) { await Promise.all([sp.waitForLoadState('domcontentloaded'), save.click()]); await sp.waitForTimeout(1500); break; }
       const opt = sp.locator('#zprofile label:visible').first();
@@ -246,7 +249,8 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
       await Promise.all([sp.waitForLoadState('domcontentloaded'), linkBtn.click()]); await sp.waitForTimeout(1000);
       ok('6b 本人確認の前の応募', '確認のリンクを送る画面が出て、送れた（メールは info@ で確かめる）');
     } else {
-      ok('6b 本人確認の前の応募', '確認のリンクのボタンはなかった → ' + sp.url().replace(BASE, ''));
+      const direct = await sp.locator('form:has([name=message])').count();
+      direct ? ok('6b 本人確認の前の応募', 'メールの確認なしで応募フォームが出た') : ng('6b 本人確認の前の応募', '応募フォームも確認のリンクのボタンも出ない → ' + sp.url().replace(BASE, ''));
     }
     // メールのボタンを押したことにする（メールに入るのと同じリンクをサーバーで作る）。
     const login = php(`echo zaito_my_login_url( ${stId} );`);

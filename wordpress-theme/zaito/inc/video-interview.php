@@ -9,7 +9,7 @@
  * 3. 学生は1問ずつ質問を開き（開くまで質問は見えない）、録画して送る。撮り直しは画面の中で1回まで。
  *    全部そろって「回答を送る」を押すと video_status=done になり、企業に知らせる（zaito_direct_complete_application）。
  * 4. 企業（応募先）と運営だけが、/chat/ の画面で再生できる（admin-ajax の zaito_video_play。ダウンロードのボタンは出さない）。
- * 5. 応募の日から90日で消す（cron/check-closed.php から毎日 zaito_video_purge）。学生が応募を取り消したら、その場で消す。
+ * 5. 応募の日から30日で消す（cron/check-closed.php から毎日 zaito_video_purge）。学生が応募を取り消したら、その場で消す。
  *
  * 動画のファイルは公開フォルダ（public_html）の外に置く。URLを知っていても、直接は開けない。
  *   本番:     ~/zaito-work.com/zaito-videos/{応募ID}/q{番号}.mp4（または .webm）
@@ -44,7 +44,7 @@ function zaito_video_answer_seconds() {
 }
 /** 保存する日数（応募の日から数える）。 */
 function zaito_video_keep_days() {
-	return 90;
+	return 30;
 }
 /** 1問のファイルの上限（60秒で5〜8MBほど。余裕をみて50MB）。 */
 function zaito_video_max_bytes() {
@@ -272,7 +272,7 @@ function zaito_handle_video_finish() {
 	update_post_meta( $app_id, 'video_status', 'done' );
 	update_post_meta( $app_id, 'video_done_at', current_time( 'mysql' ) );
 	delete_post_meta( $app_id, 'company_hidden' );
-	zaito_direct_add_message( $app_id, 'student', (int) get_post_meta( $app_id, 'interest_id', true ), '動画で質問に答えました（' . count( $qs ) . '問）。', false );
+	zaito_direct_add_message( $app_id, 'student', (int) get_post_meta( $app_id, 'interest_id', true ), '録画面接（全' . count( $qs ) . '問）の回答を送りました。', false );
 	zaito_direct_complete_application( $app_id );
 	wp_send_json_success( array( 'url' => zaito_direct_chat_url( $app_id ) ) );
 }
@@ -363,7 +363,7 @@ function zaito_video_play_url( $app_id, $i ) {
 
 /* ---------- 消す ---------- */
 
-/** 応募の動画をすべて消す。$reason は expired（90日）/ withdrawn（取り消し）/ deleted（応募の削除）。 */
+/** 応募の動画をすべて消す。$reason は expired（30日）/ withdrawn（取り消し）/ deleted（応募の削除）。 */
 function zaito_video_delete( $app_id, $reason ) {
 	$dir = zaito_video_app_dir( $app_id );
 	if ( $dir && is_dir( $dir ) ) {
@@ -382,7 +382,7 @@ function zaito_video_delete( $app_id, $reason ) {
 	}
 }
 
-/** 応募の日から90日たった動画を消す（cron/check-closed.php から毎日）。消した数を返す。 */
+/** 応募の日から30日たった動画を消す（cron/check-closed.php から毎日）。消した数を返す。 */
 function zaito_video_purge() {
 	$ids = get_posts( array(
 		'post_type'      => 'zaito_application',

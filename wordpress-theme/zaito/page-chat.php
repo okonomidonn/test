@@ -87,7 +87,7 @@ if ( $zaito_is_co ) {
       <section class="side-card" aria-labelledby="zvid-t" style="margin-bottom:12px">
         <h3 id="zvid-t">動画の回答</h3>
         <?php if ( 'done' === $zaito_vs ) : ?>
-          <p style="margin:0 0 8px">応募から90日（<?php echo esc_html( zaito_video_expire_label( $zaito_app ) ); ?>）で自動で消えます。zaitoは点数を付けたり、合否をすすめたりしません。</p>
+          <p style="margin:0 0 8px">応募から30日（<?php echo esc_html( zaito_video_expire_label( $zaito_app ) ); ?>）で自動で消えます。zaitoは点数を付けたり、合否をすすめたりしません。</p>
           <div class="zvid-speed" role="group" aria-label="再生の速さ" style="display:flex;gap:6px;margin:0 0 8px">
             <?php foreach ( array( '1', '1.5', '2' ) as $zaito_r ) : ?>
               <button type="button" class="btn btn-g" data-r="<?php echo esc_attr( $zaito_r ); ?>" aria-pressed="<?php echo '1' === $zaito_r ? 'true' : 'false'; ?>" style="min-height:32px;padding:0 12px"><?php echo esc_html( $zaito_r ); ?>倍</button>
@@ -106,7 +106,7 @@ if ( $zaito_is_co ) {
         <?php elseif ( 'pending' === $zaito_vs ) : ?>
           <p style="margin:0">応募者が回答の途中です（運営だけに見えています）。</p>
         <?php else : ?>
-          <p style="margin:0"><?php echo 'withdrawn' === get_post_meta( $zaito_app, 'video_deleted_reason', true ) ? '応募が取り消されたため、動画は消しました。' : '保存期間（応募から90日）を過ぎたため、動画は消しました。'; ?></p>
+          <p style="margin:0"><?php echo 'withdrawn' === get_post_meta( $zaito_app, 'video_deleted_reason', true ) ? '応募が取り消されたため、動画は消しました。' : '保存期間（応募から30日）を過ぎたため、動画は消しました。'; ?></p>
         <?php endif; ?>
       </section>
     <?php endif; ?>

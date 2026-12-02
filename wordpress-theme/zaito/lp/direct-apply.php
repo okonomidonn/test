@@ -2,8 +2,8 @@
 /**
  * 直接掲載の求人の応募フォーム（/remote/d{ID}/apply/）。inc/remote-jobs.php から $zaito_remote_job をセットして読み込む。
  *
- * 応募できるのは、本人確認済みのブラウザ（マイページのCookie zaito_my）で、メールアドレスの確認も済んだ登録だけ。
- * - 本人確認済み → フォーム（氏名・ふりがな・生年月日・都道府県・電話番号・現在の状況・学年・学校名・メッセージ・企業からの質問）
+ * 応募できるのは、本人確認済みのブラウザ（マイページのCookie zaito_my）。新しく登録したブラウザにも付くので、メールアドレスの確認はいらない。
+ * - 本人確認済み → フォーム（氏名・ふりがな・生年月日・都道府県・電話番号・在学状況・学年・学校名・メッセージ・企業からの質問）
  * - 登録はあるが本人確認がまだ → 登録したアドレスに、このページを開くリンクを送る
  * - 未登録 → 求人の詳細ページの登録フォームへ戻す
  * 送信は inc/direct.php の zaito_handle_direct_apply。
@@ -18,11 +18,8 @@ require_once __DIR__ . '/biz-parts.php';
 $zaito_j      = $zaito_remote_job;
 $zaito_me     = zaito_my_id();
 $zaito_member = zaito_remote_member_id();
-// 企業とのやりとりはメールで知らせるため、メールアドレスの確認が済んだ登録だけが応募できる。
-if ( $zaito_me && ! zaito_interest_verified( $zaito_me ) ) {
-    $zaito_member = $zaito_me;
-    $zaito_me     = 0;
-}
+// このブラウザで新しく登録した人（zaito_my が付く）は、メールアドレスの確認を待たずに応募できる（2026-12-02 運営の判断）。
+// 登録済みのアドレスで登録し直した人など、zaito_my がないブラウザは、これまでどおり登録したアドレスに届くリンクで本人を確かめる。
 $zaito_detail = zaito_remote_url( $zaito_j['slug'] );
 
 if ( ! $zaito_me && ! $zaito_member ) {
@@ -157,7 +154,7 @@ zaito_biz_head( '応募する：' . $zaito_j['title'] );
         <input type="text" name="tel2" inputmode="numeric" autocomplete="tel-local-prefix" aria-label="電話番号のまん中の部分" value="<?php echo esc_attr( $zaito_tel[1] ); ?>" required placeholder="1234"><span aria-hidden="true">-</span>
         <input type="text" name="tel3" inputmode="numeric" autocomplete="tel-local-suffix" aria-label="電話番号の最後の部分" value="<?php echo esc_attr( $zaito_tel[2] ); ?>" required placeholder="5678">
       </div></fieldset>
-      <fieldset class="fld"><legend>現在の状況<span class="req">必須</span></legend><div class="picks">
+      <fieldset class="fld"><legend>在学状況<span class="req">必須</span></legend><div class="picks">
         <?php foreach ( zaito_direct_roles() as $zaito_o ) : ?>
           <label><input type="radio" name="role" value="<?php echo esc_attr( $zaito_o ); ?>"<?php checked( $zaito_v['role'], $zaito_o ); ?> required><span><?php echo esc_html( $zaito_o ); ?></span></label>
         <?php endforeach; ?>
@@ -186,7 +183,7 @@ zaito_biz_head( '応募する：' . $zaito_j['title'] );
       <div class="fcard">
         <h2>応募のあとに、動画で質問に答えます</h2>
         <p>「応募に進む」を押すと、<?php echo esc_html( $zaito_j['company'] ); ?>からの質問<?php echo count( $zaito_j['video_q'] ); ?>問に、この画面の続きで動画で答えます（1問60秒まで・全部で約<?php echo (int) max( 3, ceil( count( $zaito_j['video_q'] ) * 1.5 ) + 1 ); ?>分）。質問は、録画の直前に1問ずつ出ます。</p>
-        <p>カメラとマイクを使います。iPhoneはSafari、AndroidはChromeで開いてください。動画は応募先の企業とzaitoの運営だけが見られ、応募から90日で自動で消えます。動画を送り終えるまで、応募は企業に届きません。</p>
+        <p>カメラとマイクを使います。iPhoneはSafari、AndroidはChromeで開いてください。動画は応募先の企業とzaitoの運営だけが見られ、応募から30日で自動で消えます。動画を送り終えるまで、応募は企業に届きません。</p>
       </div>
     <?php endif; ?>
     <button type="submit" class="btn btn-p btn-lg"><?php echo empty( $zaito_j['video_q'] ) ? '応募する' : '応募に進む（このあと動画で答えます）'; ?></button>

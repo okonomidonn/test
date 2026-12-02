@@ -350,7 +350,7 @@ function zaito_direct_age( $birth ) {
 
 /** 企業に見せる応募者の連絡先・年齢・住まい（応募時に入力したもの）。古い応募にはない。 */
 /**
- * 応募フォームの「現在の状況」。zaitoは大学生などの学生向けなので、学校の種類で聞く。
+ * 応募フォームの「在学状況」。zaitoは大学生などの学生向けなので、学校の種類で聞く。
  */
 function zaito_direct_roles() {
     return array( '大学生', '大学院生', '短大生', '専門学校生', '高専生', '学生ではない' );
@@ -404,7 +404,7 @@ function zaito_handle_direct_apply() {
         zaito_store_form_errors_and_redirect( array( '時間がたったため送信できませんでした。もう一度送ってください。' ), $back );
     }
     $me = zaito_my_id();
-    if ( ! $me || ! zaito_interest_verified( $me ) ) {
+    if ( ! $me ) {
         wp_safe_redirect( $back );
         exit;
     }
@@ -456,7 +456,7 @@ function zaito_handle_direct_apply() {
         $errors[] = 'ふりがなを、ひらがなで入力してください';
     }
     if ( ! in_array( $role, zaito_direct_roles(), true ) ) {
-        $errors[] = '現在の状況を選んでください';
+        $errors[] = '在学状況を選んでください';
     }
     if ( '学生ではない' === $role || ! in_array( $grade, $opts['grade'], true ) ) {
         $grade = '';
