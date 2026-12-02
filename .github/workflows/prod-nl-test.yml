@@ -16,7 +16,8 @@ jobs:
     env:
       FILE: sales/newsletter/2026-12-03_録画面接_SLJ.txt
       SLUGS: d523
-      TARGET: staging # 本番の仕組みに反映するまでは staging で見た目を確かめる（試験環境のメールは info@ にだけ届く）
+      TARGET: production # 12/03 運営者の依頼で、本番から運営者のGmail（運営へのお知らせ先）にも送る
+      TO_OPS: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -57,6 +58,18 @@ jobs:
           echo ( false === strpos( $body, '{JOB:' ) ? 'リンクの置き換え：OK' : 'リンクの置き換え：NG' ) . "\\n";
           echo "===HTML===\\n" . $html;
           """ % (json.dumps(subject, ensure_ascii=False), json.dumps(intro, ensure_ascii=False), json.dumps(os.environ['SLUGS'].split(',')))
+          import re
+          src = open('wordpress-theme/zaito/inc/newsletter.php', encoding='utf-8').read()
+          fns = ''
+          for name in ('zaito_nl_job_url', 'zaito_nl_intro_slugs', 'zaito_nl_build_body', 'zaito_nl_build_html'):
+              m = re.search(r'\nfunction ' + name + r'\(.*?\n}\n', src, re.S)
+              fns += m.group(0)
+          for name in ('zaito_nl_job_url', 'zaito_nl_intro_slugs', 'zaito_nl_build_body', 'zaito_nl_build_html'):
+              fns = fns.replace(name + '(', name.replace('zaito_nl_', 'zaito_nlt_') + '(')
+          code = code.replace('zaito_nl_build_body(', 'zaito_nlt_build_body(').replace('zaito_nl_build_html(', 'zaito_nlt_build_html(').replace("function_exists( 'zaito_nl_build_html' )", 'true')
+          code = code.replace('<?php', '<?php' + fns, 1)
+          if os.environ.get('TO_OPS') == '1':
+              code = code.replace("$ok = zaito_nl_send_one( 'info@zaito-work.com',", "$to_ops = zaito_direct_ops_email(); $alt = function ( $mailer ) use ( &$body ) { $mailer->AltBody = $body; }; add_action( 'phpmailer_init', $alt ); $ok2 = wp_mail( $to_ops, $subject, str_replace( '{UNSUB}', home_url( '/' ), $html ), array( 'From: zaito <info@zaito-work.com>', 'Content-Type: text/html; charset=UTF-8' ) ); remove_action( 'phpmailer_init', $alt ); echo ( $ok2 ? '送信した：運営へのお知らせ先（Gmail）' : '送れなかった：Gmail' ) . \"\\n\"; $ok = zaito_nl_send_one( 'info@zaito-work.com',")
           open('/tmp/nl.php', 'w', encoding='utf-8').write('\n'.join(l[10:] if l.startswith('          ') else l for l in code.split('\n')))
           PY
           if [ "$TARGET" = "production" ]; then WP=zaito-work.com/public_html; else WP=zaito-work.com/public_html/staging.zaito-work.com; fi
