@@ -1,5 +1,5 @@
 name: Newsletter test (新着メールの試しの1通を info@ にだけ送る)
-# 2026-12-03 試し送信（DKIM・DMARCを入れたあと）
+# 2026-12-03 試し送信（学生向けと、学生ではない人向けの2通ずつ）
 # TARGET のサーバー（staging か production）から、sales/newsletter/ の文面で、新着メールと同じ形の試しの1通を info@zaito-work.com にだけ送る。
 # 登録者には送らない。リンクは本番の求人ページ（計測の配信IDは test）。
 on:
@@ -16,6 +16,7 @@ jobs:
     env:
       FILE: sales/newsletter/2026-12-03_録画面接_SLJ.txt
       SLUGS: d523
+      FILE_OTHER: sales/newsletter/2026-12-03_録画面接_SLJ_学生ではない人.txt
       TARGET: production # 12/03 運営者の依頼で、本番から運営者のGmail（運営へのお知らせ先）にも送る
     steps:
       - name: Checkout
@@ -29,60 +30,38 @@ jobs:
           ssh-add ~/.ssh/deploy_key
           echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
           ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
-      - name: Build and send one test mail to info@
+      - name: Build and send test mails (学生向け・学生ではない人向け)
         run: |
           python3 - <<'PY'
-          import json, os
-          t = open(os.environ['FILE'], encoding='utf-8').read().strip().split('\n')
-          assert t[0].startswith('件名: ')
-          subject = '【テスト送信 ' + __import__('datetime').datetime.utcnow().strftime('%H%M') + '】' + t[0][len('件名: '):]
-          intro = '\n'.join(t[1:]).strip()
-          php = open('/dev/stdin').read() if False else ''
-          code = """<?php
-          $subject = %s;
-          $intro   = %s;
-          $slugs   = %s;
-          // 試験環境には本番の求人（d523）がないので、同じ中身の試験用の求人（Sales Link Japan）に置き換える。
-          if ( defined( 'ZAITO_STAGING' ) && ZAITO_STAGING && function_exists( 'zaito_staging_slj_seed' ) ) {
-              $g = zaito_staging_slj_seed();
-              $s = zaito_direct_slug( $g['job'] );
-              foreach ( $slugs as $k => $v ) { if ( ! zaito_remote_job( $v ) ) { $intro = str_replace( '{JOB:' . $v . '}', '{JOB:' . $s . '}', $intro ); $slugs[ $k ] = $s; } }
-          }
-          $body = zaito_nl_build_body( $intro, $slugs, 'test', 0 );
-          $html = function_exists( 'zaito_nl_build_html' ) ? zaito_nl_build_html( $subject, $intro, $slugs, 'test', 0 ) : '';
-          echo ( $html ? 'HTML版：あり' : 'HTML版：なし（この環境の仕組みが古い）' ) . "\\n";
-          $alt = function ( $mailer ) use ( &$body ) { $mailer->AltBody = str_replace( '{UNSUB}', home_url( '/' ), $body ); }; add_action( 'phpmailer_init', $alt ); $ok = true; foreach ( array_unique( array( 'info@zaito-work.com', zaito_direct_ops_email() ) ) as $to ) { $r = wp_mail( $to, $subject, str_replace( '{UNSUB}', esc_url( home_url( '/' ) ), $html ), array( 'From: zaito <info@zaito-work.com>', 'Content-Type: text/html; charset=UTF-8' ) ); echo ( $r ? '送信した（ボタンつき）：' : '送れなかった：' ) . ( 'info@zaito-work.com' === $to ? 'info@' : '運営へのお知らせ先（Gmail）' ) . "\\n"; $ok = $ok && $r; } remove_action( 'phpmailer_init', $alt );
-          echo ( $ok ? '送信した：' : '送れなかった：' ) . "info@zaito-work.com\\n";
-          echo '件名：' . $subject . "\\n";
-          echo ( false === strpos( $body, '{JOB:' ) ? 'リンクの置き換え：OK' : 'リンクの置き換え：NG' ) . "\\n";
-          echo "===HTML===\\n" . $html;
-          """ % (json.dumps(subject, ensure_ascii=False), json.dumps(intro, ensure_ascii=False), json.dumps(os.environ['SLUGS'].split(',')))
-          import re
+          import json, os, re, datetime
           src = open('wordpress-theme/zaito/inc/newsletter.php', encoding='utf-8').read()
-          fns = ''
-          for name in ('zaito_nl_job_url', 'zaito_nl_intro_slugs', 'zaito_nl_build_body', 'zaito_nl_build_html'):
-              m = re.search(r'\nfunction ' + name + r'\(.*?\n}\n', src, re.S)
-              fns += m.group(0)
-          for name in ('zaito_nl_job_url', 'zaito_nl_intro_slugs', 'zaito_nl_build_body', 'zaito_nl_build_html'):
-              fns = fns.replace(name + '(', name.replace('zaito_nl_', 'zaito_nlt_') + '(')
-          code = code.replace('zaito_nl_build_body(', 'zaito_nlt_build_body(').replace('zaito_nl_build_html(', 'zaito_nlt_build_html(').replace("function_exists( 'zaito_nl_build_html' )", 'true')
-          code = code.replace('<?php', '<?php' + fns, 1)
-          open('/tmp/nl.php', 'w', encoding='utf-8').write('\n'.join(l[10:] if l.startswith('          ') else l for l in code.split('\n')))
+          names = ('zaito_nl_job_url', 'zaito_nl_intro_slugs', 'zaito_nl_build_body', 'zaito_nl_build_html')
+          fns = ''.join(re.search(r'\nfunction ' + n + r'\(.*?\n}\n', src, re.S).group(0) for n in names)
+          for n in names:
+              fns = fns.replace(n + '(', n.replace('zaito_nl_', 'zaito_nlt_') + '(')
+          stamp = datetime.datetime.utcnow().strftime('%H%M')
+          mails = []
+          for label, f in (('学生向け', os.environ['FILE']), ('学生ではない人向け', os.environ['FILE_OTHER'])):
+              t = open(f, encoding='utf-8').read().strip().split('\n')
+              assert t[0].startswith('件名: ')
+              mails.append({'subject': '【テスト ' + stamp + '・' + label + '】' + t[0][len('件名: '):], 'intro': '\n'.join(t[1:]).strip()})
+          slugs = os.environ['SLUGS'].split(',')
+          php = '<?php' + fns + """
+          $mails = json_decode( %s, true );
+          $slugs = json_decode( %s, true );
+          $to_list = array_unique( array( 'info@zaito-work.com', zaito_direct_ops_email() ) );
+          foreach ( $mails as $m ) {
+              $body = zaito_nlt_build_body( $m['intro'], $slugs, 'test', 0 );
+              $html = zaito_nlt_build_html( $m['subject'], $m['intro'], $slugs, 'test', 0 );
+              $alt  = function ( $mailer ) use ( $body ) { $mailer->AltBody = str_replace( '{UNSUB}', home_url( '/' ), $body ); };
+              add_action( 'phpmailer_init', $alt );
+              foreach ( $to_list as $to ) {
+                  $r = wp_mail( $to, $m['subject'], str_replace( '{UNSUB}', esc_url( home_url( '/' ) ), $html ), array( 'From: zaito <info@zaito-work.com>', 'Content-Type: text/html; charset=UTF-8' ) );
+                  echo ( $r ? '送信した：' : '送れなかった：' ) . ( 'info@zaito-work.com' === $to ? 'info@' : 'Gmail' ) . '　' . $m['subject'] . "\\n";
+              }
+              remove_action( 'phpmailer_init', $alt );
+          }
+          """ % (json.dumps(json.dumps(mails, ensure_ascii=False), ensure_ascii=False).replace('$', '\\$'), json.dumps(json.dumps(slugs)))
+          open('/tmp/nl.php', 'w', encoding='utf-8').write('\n'.join(l[10:] if l.startswith('          ') else l for l in php.split('\n')))
           PY
-          if [ "$TARGET" = "production" ]; then WP=zaito-work.com/public_html; else WP=zaito-work.com/public_html/staging.zaito-work.com; fi
-          # 試験環境は、テーマの反映（同じ push の deploy-staging）が終わるまで少し待つ。
-          if [ "$TARGET" = "staging" ]; then
-            for i in $(seq 1 30); do
-              ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "grep -q zaito_nl_build_html $WP/wp-content/themes/zaito/inc/newsletter.php" && break
-              sleep 20
-            done
-          fi
-          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=$WP eval-file -" < /tmp/nl.php > /tmp/out.txt
-          sed '/^===HTML===$/,$d' /tmp/out.txt
-          mkdir -p preview && sed '1,/^===HTML===$/d' /tmp/out.txt > preview/newsletter.html
-      - name: Upload the HTML preview
-        uses: actions/upload-artifact@v4
-        with:
-          name: newsletter-preview
-          path: preview/
-          retention-days: 3
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=zaito-work.com/public_html eval-file -" < /tmp/nl.php

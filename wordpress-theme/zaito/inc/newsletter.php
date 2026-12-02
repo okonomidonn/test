@@ -257,6 +257,27 @@ function zaito_nl_mypage_url( $campaign, $member ) {
 /**
  * 本文。{UNSUB} は送るときに一人ずつの停止リンクに置き換える。
  */
+/**
+ * 送り先の立場：student（学生・立場が分からない人）/ other（社会人・主婦・その他など、学生ではない人）/ hs（高校生）。
+ * 登録の直後の質問（role）と、応募フォームの「在学状況」（同じ role に入る）、「学生ではありません」（not_student）で決める。
+ */
+function zaito_nl_member_kind( $id ) {
+    $role = (string) get_post_meta( $id, 'role', true );
+    if ( '高校生' === $role ) {
+        return 'hs';
+    }
+    if ( get_post_meta( $id, 'not_student', true ) || in_array( $role, array( '社会人', '主婦・主夫', 'その他', '学生ではない' ), true ) ) {
+        return 'other';
+    }
+    return 'student';
+}
+
+/** 送り先の立場に合う冒頭の文（学生ではない人向けの文が空なら、同じ文）。 */
+function zaito_nl_intro_for( $c, $id ) {
+    $other = isset( $c['intro_other'] ) ? trim( (string) $c['intro_other'] ) : '';
+    return ( '' !== $other && 'other' === zaito_nl_member_kind( $id ) ) ? $other : $c['intro'];
+}
+
 function zaito_nl_intro_slugs( $intro ) {
     preg_match_all( '/\{JOB:([a-z0-9-]+)\}/', (string) $intro, $m );
     return array_values( array_unique( $m[1] ) );
@@ -518,6 +539,8 @@ function zaito_nl_render_admin() {
         <h2>2. 件名と冒頭の文章</h2>
         <p><label>件名<br><input type="text" name="subject" id="znl-subject" class="large-text" style="max-width:960px" value=""></label></p>
         <p><label>冒頭の文章<br><textarea name="intro" rows="4" class="large-text" style="max-width:960px"><?php echo esc_textarea( zaito_nl_default_intro() ); ?></textarea></label></p>
+        <p><label>学生ではない人（社会人・主婦・その他など）向けの冒頭の文章<span class="description">（空なら、上と同じ文を送ります）</span><br><textarea name="intro_other" rows="4" class="large-text" style="max-width:960px"></textarea></label></p>
+        <p><label><input type="checkbox" name="exclude_hs" value="1"> 高校生には送らない</label></p>
         <p class="description">文の中に {JOB:d523} のように書くと、その求人へのリンク（どの配信から来たか数えられるもの）に置き換わります。「d523」は求人ページのURLの最後の部分です。</p>
 
         <h2>3. 確認して送る</h2>
@@ -673,7 +696,11 @@ function zaito_nl_ajax_test() {
         wp_send_json_error( array( 'message' => 'テスト送信先のメールアドレスを確認してください' ), 400 );
     }
     list( $slugs, , , $intro, $campaign ) = zaito_nl_read_form();
-    $ok = zaito_nl_send_one( $to, '［テスト］' . $subject, $body, set_url_scheme( home_url( '/' ), 'https' ), zaito_nl_build_html( $subject, $intro, $slugs, $campaign ) );
+    $ok    = zaito_nl_send_one( $to, '［テスト・学生向け］' . $subject, $body, set_url_scheme( home_url( '/' ), 'https' ), zaito_nl_build_html( $subject, $intro, $slugs, $campaign ) );
+    $other = isset( $_POST['intro_other'] ) ? trim( sanitize_textarea_field( wp_unslash( $_POST['intro_other'] ) ) ) : '';
+    if ( '' !== $other ) {
+        $ok = zaito_nl_send_one( $to, '［テスト・学生ではない人向け］' . $subject, zaito_nl_build_body( $other, $slugs, $campaign ), set_url_scheme( home_url( '/' ), 'https' ), zaito_nl_build_html( $subject, $other, $slugs, $campaign ) ) && $ok;
+    }
     wp_send_json_success( array( 'message' => $ok ? $to . ' にテスト送信しました。届いたメールを確認してください。' : '送信に失敗しました（サーバーのメール設定を確認してください）' ) );
 }
 add_action( 'wp_ajax_zaito_nl_test', 'zaito_nl_ajax_test' );
@@ -689,6 +716,8 @@ function zaito_nl_ajax_start() {
         'id'      => $campaign,
         'subject' => $subject,
         'intro'   => $intro,
+        'intro_other' => isset( $_POST['intro_other'] ) ? sanitize_textarea_field( wp_unslash( $_POST['intro_other'] ) ) : '',
+        'exclude_hs'  => ! empty( $_POST['exclude_hs'] ),
         'slugs'   => $slugs,
         'match'   => ! empty( $_POST['match'] ),
         'to'      => $to,
@@ -717,6 +746,10 @@ function zaito_nl_ajax_batch() {
         if ( get_post_meta( $id, 'unsubscribed', true ) || ! is_email( $email ) ) {
             continue;
         }
+        if ( ! empty( $c['exclude_hs'] ) && 'hs' === zaito_nl_member_kind( $id ) ) {
+            $c['skipped']++; // 高校生には送らない設定
+            continue;
+        }
         $slugs = $c['slugs'];
         if ( $c['match'] ) {
             $prefs = zaito_nl_member_prefs( $id );
@@ -730,8 +763,9 @@ function zaito_nl_ajax_batch() {
             }
         }
         $subject = $c['match'] ? '【zaito】あなたの希望に合う在宅求人が' . count( $slugs ) . '件入りました' : $c['subject'];
-        $body    = zaito_nl_build_body( $c['intro'], $slugs, $c['id'], $id );
-        $html    = zaito_nl_build_html( $subject, $c['intro'], $slugs, $c['id'], $id );
+        $intro   = zaito_nl_intro_for( $c, $id );
+        $body    = zaito_nl_build_body( $intro, $slugs, $c['id'], $id );
+        $html    = zaito_nl_build_html( $subject, $intro, $slugs, $c['id'], $id );
         if ( zaito_nl_send_one( $email, $subject, $body, zaito_nl_unsub_url( $id, $c['id'] ), $html ) ) {
             $c['sent']++;
         } else {
