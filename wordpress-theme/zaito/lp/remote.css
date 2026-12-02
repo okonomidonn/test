@@ -901,16 +901,16 @@ html.reco-lock,html.reco-lock body{overflow:hidden}
 .my-join .btn{width:100%;justify-content:center}
 .doc .my-or,.my-or{max-width:420px;margin:8px auto 12px;text-align:center;font-size:13px;font-weight:700;color:var(--z-text-3)}
 
-/* トップ：運営が固定した直接掲載の求人を、一覧の上に「注目の求人」として出す（lp/remote-list.php） */
-.ft-job{margin:0 0 20px;padding:20px 22px;border:1.5px solid var(--z-navy);border-radius:12px;background:#fff;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:center}
-.ft-job .lb{grid-column:1/-1;margin:0;font-size:12px;font-weight:700;color:var(--z-blue)}
-.ft-job h2{margin:0;font-size:20px;line-height:1.45}
+/* トップ：運営が固定した直接掲載の求人を、一覧の上に「注目の求人」として出す（lp/remote-list.php）。一覧のカードと同じ枠線・角丸で、背景だけ薄い青。 */
+.ft-job{margin:0 0 20px;padding:18px 22px;border:1px solid #D5DBE6;border-radius:16px;background:#F7F8FF}
+.ft-job .lb{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:12px;font-weight:700;color:var(--z-blue)}
+.ft-job .kyu{padding:0 7px;border:1.5px solid #D92D20;border-radius:4px;color:#D92D20;background:#fff;font-size:12px;font-weight:700;line-height:1.6}
+.ft-job h2{margin:0;font-size:19px;line-height:1.45}
 .ft-job h2 a{color:var(--z-navy);text-decoration:none}
 .ft-job .co{margin:4px 0 0;font-size:14px;color:var(--z-text-3)}
-.ft-job .pt{margin:10px 0 0;font-size:15px;line-height:1.7;color:var(--z-text-2)}
-.ft-job .pt b{color:var(--z-navy)}
-.ft-job .tg{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:4px;background:var(--z-blue-light);color:var(--z-blue);font-size:12px;font-weight:700;vertical-align:1px}
-.ft-job .pay{font-size:14px;color:var(--z-text-3);text-align:right}
-.ft-job .pay b{display:block;font-size:26px;color:var(--z-navy);font-family:'Outfit',sans-serif}
-.ft-job .btn{grid-column:2;justify-self:end}
-@media (max-width:560px){.ft-job{grid-template-columns:1fr;padding:16px}.ft-job .pay{text-align:left}.ft-job .btn{grid-column:1;justify-self:stretch;justify-content:center}}
+.ft-job .pt{margin:10px 0 0;font-size:15px;font-weight:700;color:var(--z-navy)}
+.ft-job .tg{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:4px;background:var(--z-blue-light);color:var(--z-blue);font-size:12px;vertical-align:1px}
+.ft-job .ft{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:14px;padding-top:14px;border-top:1px solid #E3E7EF}
+.ft-job .pay{margin:0;display:flex;align-items:baseline;gap:4px;font-size:14px;color:var(--z-text-3)}
+.ft-job .pay b{font-size:26px;color:var(--z-navy);font-family:'Outfit',sans-serif}
+.h1-kyu{display:inline-block;margin-right:8px;padding:0 7px;border:1.5px solid #D92D20;border-radius:4px;color:#D92D20;font-size:13px;font-weight:700;line-height:1.6;vertical-align:4px}

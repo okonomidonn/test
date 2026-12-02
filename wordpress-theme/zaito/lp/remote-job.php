@@ -98,7 +98,7 @@ zaito_remote_head( $zaito_title, $zaito_desc, zaito_remote_url( $zaito_j['slug']
       <?php if ( $zaito_closed ) : ?>
         <div style="margin-top:8px"><span class="warn">募集終了</span></div>
       <?php endif; ?>
-      <h1 class="t"><?php echo esc_html( $zaito_j['title'] ); ?></h1>
+      <h1 class="t"><?php echo ! empty( $zaito_j['direct'] ) && function_exists( 'zaito_direct_is_urgent' ) && zaito_direct_is_urgent( $zaito_j ) ? '<span class="h1-kyu">急募</span>' : ''; ?><?php echo esc_html( $zaito_j['title'] ); ?></h1>
       <div class="coline"><?php echo esc_html( $zaito_j['company'] ); ?></div>
       <p class="lead"><?php echo esc_html( $zaito_j['summary'] ); ?></p>
 

@@ -207,6 +207,7 @@ function zaito_direct_job_array( $p ) {
         'tags'     => is_array( $tags ) ? array_values( $tags ) : array(),
         // 運営が決めた「トップページの一番上に固定する最後の日」（Y-m-d）。空なら固定しない。
         'top_until' => (string) get_post_meta( $p->ID, '_zaito_top_until', true ),
+        'urgent_until' => (string) get_post_meta( $p->ID, '_zaito_urgent_until', true ),
         'conditions' => zaito_direct_job_conditions( $p->ID ),
     );
 }
@@ -229,6 +230,11 @@ function zaito_direct_job_conditions( $job_id ) {
 /** トップページの一番上に固定する求人か（固定の最後の日が今日以降）。 */
 function zaito_direct_is_pinned( $job ) {
     return ! empty( $job['top_until'] ) && $job['top_until'] >= current_time( 'Y-m-d' );
+}
+
+/** 「急募」の札を出すか（運営が決めた日まで。企業が「すぐにでも採用したい」と言っている求人だけに付ける）。 */
+function zaito_direct_is_urgent( $job ) {
+    return ! empty( $job['urgent_until'] ) && $job['urgent_until'] >= current_time( 'Y-m-d' );
 }
 
 /** 直接掲載の求人を一覧の先頭に足す（inc/remote-jobs.php の zaito_remote_jobs フィルター）。 */

@@ -340,16 +340,16 @@ if ( ! $zaito_cond ) :
 <main class="wrap">
   <?php foreach ( ( isset( $zaito_pinned ) ? $zaito_pinned : array() ) as $zaito_fj ) : ?>
     <?php $zaito_fvq = ! empty( $zaito_fj['video_q'] ) ? count( $zaito_fj['video_q'] ) : 0; ?>
+    <?php $zaito_fp = zaito_remote_pay_parts( $zaito_fj['pay'] ); ?>
     <section class="ft-job" aria-label="注目の求人">
-      <p class="lb">注目の求人</p>
-      <div>
-        <h2><a href="<?php echo esc_url( zaito_remote_url( $zaito_fj['slug'] ) ); ?>"><?php echo esc_html( $zaito_fj['title'] ); ?></a></h2>
-        <p class="co"><?php echo esc_html( $zaito_fj['company'] . ( ! empty( $zaito_fj['contract'] ) ? '・' . $zaito_fj['contract'] : '' ) ); ?></p>
-        <?php if ( $zaito_fvq ) : ?><p class="pt"><span class="tg">録画面接</span><b>応募から面接まで、スマホで約<?php echo (int) zaito_video_total_minutes( $zaito_fj['post_id'] ); ?>分</b></p><?php endif; ?>
+      <p class="lb">注目の求人<?php echo function_exists( 'zaito_direct_is_urgent' ) && zaito_direct_is_urgent( $zaito_fj ) ? '<span class="kyu">急募</span>' : ''; ?></p>
+      <h2><a href="<?php echo esc_url( zaito_remote_url( $zaito_fj['slug'] ) ); ?>"><?php echo esc_html( $zaito_fj['title'] ); ?></a></h2>
+      <p class="co"><?php echo esc_html( $zaito_fj['company'] . ( ! empty( $zaito_fj['contract'] ) ? '・' . $zaito_fj['contract'] : '' ) ); ?></p>
+      <?php if ( $zaito_fvq ) : ?><p class="pt"><span class="tg">録画面接</span>応募から面接まで、スマホで約<?php echo (int) zaito_video_total_minutes( $zaito_fj['post_id'] ); ?>分</p><?php endif; ?>
+      <div class="ft">
+        <p class="pay"><?php echo $zaito_fp ? '<span>' . esc_html( $zaito_fp[0] ) . '</span><b>' . esc_html( $zaito_fp[1] ) . '</b><span>' . esc_html( $zaito_fp[2] ) . '</span>' : '<b>' . esc_html( $zaito_fj['pay'] ) . '</b>'; ?></p>
+        <a class="btn btn-p" href="<?php echo esc_url( zaito_remote_url( $zaito_fj['slug'] ) ); ?>">求人を見る</a>
       </div>
-      <?php $zaito_fp = zaito_remote_pay_parts( $zaito_fj['pay'] ); ?>
-      <div class="pay"><?php echo $zaito_fp ? esc_html( $zaito_fp[0] ) . '<b>' . esc_html( $zaito_fp[1] . $zaito_fp[2] ) . '</b>' : '<b>' . esc_html( $zaito_fj['pay'] ) . '</b>'; ?></div>
-      <a class="btn btn-p" href="<?php echo esc_url( zaito_remote_url( $zaito_fj['slug'] ) ); ?>">求人を見る</a>
     </section>
   <?php endforeach; ?>
   <div class="count-bar">
