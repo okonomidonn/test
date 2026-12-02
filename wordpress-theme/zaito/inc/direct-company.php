@@ -164,7 +164,7 @@ function zaito_direct_job_form_values( $job_id = 0 ) {
     $v = array(
         'title' => '', 'category' => '', 'summary' => '', 'content' => '', 'contract' => '',
         'pay_type' => '時給', 'pay_min' => '', 'pay_max' => '', 'hours' => '', 'target' => '',
-        'tags' => array(), 'question' => '', 'video_q' => array(), 'auto_reply' => '', 'confirm_remote' => false, 'confirm_fee' => false,
+        'tags' => array(), 'question' => '', 'video_q' => array(), 'video_sec' => array(), 'auto_reply' => '', 'confirm_remote' => false, 'confirm_fee' => false,
     );
     foreach ( zaito_direct_condition_fields() as $zaito_k => $zaito_f ) {
         $v[ 'cond_' . $zaito_k ] = $job_id ? '' : $zaito_f[2];
@@ -195,6 +195,7 @@ function zaito_direct_job_form_values( $job_id = 0 ) {
         $v['question']       = (string) get_post_meta( $job_id, '_job_screening_question', true );
         $v['auto_reply']     = (string) get_post_meta( $job_id, '_job_auto_reply_message', true );
         $v['video_q']        = zaito_video_job_questions( $job_id );
+        $v['video_sec']      = zaito_video_job_seconds( $job_id );
         $v['confirm_remote'] = (bool) get_post_meta( $job_id, '_job_confirm_remote', true );
         $v['confirm_fee']    = (bool) get_post_meta( $job_id, '_job_confirm_fee', true );
     }
@@ -254,12 +255,15 @@ function zaito_handle_direct_save_job() {
     foreach ( zaito_direct_condition_fields() as $zaito_k => $zaito_f ) {
         $conds[ $zaito_k ] = zaito_direct_post_text( 'cond_' . $zaito_k, 200 );
     }
-    $video_q  = array();
+    $video_q   = array();
+    $video_sec = array();
+    $zaito_secs = isset( $_POST['video_sec'] ) && is_array( $_POST['video_sec'] ) ? array_values( wp_unslash( $_POST['video_sec'] ) ) : array();
     if ( isset( $_POST['video_q'] ) && is_array( $_POST['video_q'] ) ) {
-        foreach ( array_slice( wp_unslash( $_POST['video_q'] ), 0, zaito_video_max_questions() ) as $zaito_q ) {
+        foreach ( array_slice( array_values( wp_unslash( $_POST['video_q'] ) ), 0, zaito_video_max_questions() ) as $zaito_i => $zaito_q ) {
             $zaito_q = mb_substr( trim( sanitize_text_field( (string) $zaito_q ) ), 0, 120 );
             if ( '' !== $zaito_q ) {
-                $video_q[] = $zaito_q;
+                $video_q[]   = $zaito_q;
+                $video_sec[] = zaito_video_norm_seconds( isset( $zaito_secs[ $zaito_i ] ) ? $zaito_secs[ $zaito_i ] : 0 );
             }
         }
     }
@@ -376,6 +380,7 @@ function zaito_handle_direct_save_job() {
 
     // 動画で答える質問は、この機能を使うときだけ保存する（使わないときに、保存済みの質問を消さないため）。
     if ( zaito_video_enabled() ) {
+        update_post_meta( $job_id, '_job_video_seconds', $video_sec );
         update_post_meta( $job_id, '_job_video_questions', $video_q );
     }
 

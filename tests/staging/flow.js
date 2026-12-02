@@ -221,7 +221,8 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
     await shot(sp, '07_student_signup', false);
     const t0 = Date.now();
     await rf.locator('button').filter({ hasText: '登録して' }).click();
-    await sp.locator('#zprofile').waitFor({ state: 'visible', timeout: 20000 });
+    // 直接掲載の求人は、登録したらそのまま応募フォームへ進む（希望の質問は出ない）。古い流れの質問の画面でもよい。
+    await Promise.race([sp.waitForURL(/\/apply\//, { timeout: 20000 }), sp.locator('#zprofile').waitFor({ state: 'visible', timeout: 20000 })]);
     console.log(`   登録ボタンから質問の画面まで ${((Date.now() - t0) / 1000).toFixed(1)}秒`);
     const t1 = Date.now();
     // 直接掲載の求人は、登録したらそのまま応募フォームへ進む（希望の質問は出ない）。

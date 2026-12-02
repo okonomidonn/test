@@ -42,6 +42,39 @@ function zaito_video_think_seconds() {
 function zaito_video_answer_seconds() {
 	return 60;
 }
+/** 質問ごとに選べる答える時間（秒）。 */
+function zaito_video_second_choices() {
+	return array( 20, 30, 45, 60 );
+}
+/** 選べる秒数にそろえる（選べない値は60秒）。 */
+function zaito_video_norm_seconds( $s ) {
+	$s = (int) $s;
+	return in_array( $s, zaito_video_second_choices(), true ) ? $s : zaito_video_answer_seconds();
+}
+/** 練習の質問で答える時間。 */
+function zaito_video_practice_seconds() {
+	return 30;
+}
+/** 求人の質問ごとの答える時間（質問と同じ並び）。 */
+function zaito_video_job_seconds( $job_id ) {
+	$s   = get_post_meta( (int) $job_id, '_job_video_seconds', true );
+	$s   = is_array( $s ) ? array_values( $s ) : array();
+	$out = array();
+	foreach ( zaito_video_job_questions( $job_id ) as $i => $q ) {
+		$out[] = zaito_video_norm_seconds( isset( $s[ $i ] ) ? $s[ $i ] : 0 );
+	}
+	return $out;
+}
+/** 応募の i 問目の答える時間（応募したときのもの。古い応募は60秒）。 */
+function zaito_video_question_seconds( $app_id, $i ) {
+	$s = get_post_meta( $app_id, 'video_seconds', true );
+	return zaito_video_norm_seconds( is_array( $s ) && isset( $s[ $i ] ) ? $s[ $i ] : 0 );
+}
+/** 読み上げる文。質問の（ ）の中は、画面で読む補足なので読み上げない。 */
+function zaito_video_spoken( $q ) {
+	$t = trim( preg_replace( '/[（(][^）)]*[）)]/u', '', (string) $q ) );
+	return '' !== $t ? $t : (string) $q;
+}
 /** 保存する日数（応募の日から数える）。 */
 function zaito_video_keep_days() {
 	return 30;
@@ -99,6 +132,7 @@ function zaito_video_job_questions( $job_id ) {
 	if ( ! is_array( $q ) ) {
 		return array();
 	}
+	// 空の質問は詰めない（答える時間の並びとずれないよう、保存のときに詰めてある）。
 	$q = array_values( array_filter( array_map( 'trim', array_map( 'strval', $q ) ), 'strlen' ) );
 	return array_slice( $q, 0, zaito_video_max_questions() );
 }
@@ -149,6 +183,7 @@ function zaito_video_start( $app_id, $job_id ) {
 	}
 	update_post_meta( $app_id, 'video_status', 'pending' );
 	update_post_meta( $app_id, 'video_questions', $q );
+	update_post_meta( $app_id, 'video_seconds', zaito_video_job_seconds( $job_id ) );
 	update_post_meta( $app_id, 'company_hidden', '1' );
 	return true;
 }
@@ -185,7 +220,12 @@ function zaito_handle_video_question() {
 		update_post_meta( $app_id, 'video_opened', $opened );
 	}
 	// 読み上げの音声（inc/tts.php）。作れなければ空で、画面は端末の声で読む。
-	wp_send_json_success( array( 'question' => $qs[ $i ], 'audio' => function_exists( 'zaito_tts_url' ) ? zaito_tts_url( $qs[ $i ] ) : '' ) );
+	wp_send_json_success( array(
+		'question' => $qs[ $i ],
+		'speak'    => zaito_video_spoken( $qs[ $i ] ),
+		'seconds'  => zaito_video_question_seconds( $app_id, $i ),
+		'audio'    => function_exists( 'zaito_tts_url' ) ? zaito_tts_url( zaito_video_spoken( $qs[ $i ] ) ) : '',
+	) );
 }
 add_action( 'wp_ajax_zaito_video_question', 'zaito_handle_video_question' );
 add_action( 'wp_ajax_nopriv_zaito_video_question', 'zaito_handle_video_question' );

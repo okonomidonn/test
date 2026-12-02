@@ -29,6 +29,7 @@ $zaito_cfg      = array(
 	'answered' => $zaito_answered,
 	'think'    => zaito_video_think_seconds(),
 	'answer'   => zaito_video_answer_seconds(),
+	'practiceSec' => zaito_video_practice_seconds(),
 	'maxBytes' => zaito_video_max_bytes(),
 	'chat'     => zaito_direct_chat_url( $zaito_app ),
 	// 練習の質問と、その読み上げの音声（inc/tts.php。作れなければ空で、端末の声で読む）。
@@ -113,7 +114,7 @@ zaito_biz_head( '動画で質問に答える' );
     </div>
     <div class="iv-card">
       <h2>答え方</h2>
-      <p>質問は、録画の直前に1問ずつ画面に出て、読み上げられます。考える時間が<?php echo (int) zaito_video_think_seconds(); ?>秒あり、答える時間は<?php echo (int) zaito_video_answer_seconds(); ?>秒です。撮り直しは1問につき1回までです。最初に、記録されない練習の質問が1問あります。</p>
+      <p>質問は、録画の直前に1問ずつ画面に出て、読み上げられます。考える時間が<?php echo (int) zaito_video_think_seconds(); ?>秒あり、答える時間は質問ごとに20〜60秒で、質問と一緒に表示されます。時間より早く答え終わったら、ボタンで録画を止められます。撮り直しは1問につき1回までです。最初に、記録されない練習の質問が1問あります。</p>
       <p class="iv-note">静かで、顔が明るく映る場所で答えてください。通信の量は1問あたり5〜8MBほどです。</p>
       <label class="iv-check"><input type="checkbox" id="agree">動画は<?php echo esc_html( $zaito_company ); ?>とzaitoの運営だけが見られ、応募から30日（<?php echo esc_html( zaito_video_expire_label( $zaito_app ) ); ?>）で自動で消えることを確認しました。</label>
       <button type="button" class="iv-btn" id="startBtn" disabled>録画面接に進む</button>
@@ -331,6 +332,7 @@ zaito_biz_head( '動画で質問に答える' );
   /* ---- 質問の流れ ---- */
   var idx = CFG.answered;   // いま答えている本番の質問（0から）。練習中は practice = true
   var practice = CFG.answered === 0;
+  var ansSec = CFG.answer, speakText = '';
   var question = '', retakes = 0, recorder = null, chunks = [], tick = 0, left = 0, lastBlob = null;
   if (!practice) $('toFirst').textContent = '質問' + (idx + 1) + 'へ進む';
   var mime = (function () {
@@ -364,7 +366,7 @@ zaito_biz_head( '動画で質問に答える' );
   var SILENT = 'data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
   function unlockAudio() { try { player.src = SILENT; var p = player.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
   function sayNow() {
-    var text = practice ? CFG.practiceSpeak : question;
+    var text = practice ? CFG.practiceSpeak : (speakText || question);
     if (audioUrl) {
       try { if (canSpeak) speechSynthesis.cancel(); } catch (e) {}
       player.src = audioUrl; player.currentTime = 0;
@@ -385,13 +387,13 @@ zaito_biz_head( '動画で質問に答える' );
     clearInterval(tick); retakes = 0; lastBlob = null; err(''); $('resend').hidden = true; $('qSend').hidden = true;
     $('qReview').hidden = true; $('qThink').hidden = true; $('qRec').hidden = true; $('timer').hidden = true;
     stepsBar(); show('s-q');
-    if (practice) { question = PRACTICE; audioUrl = CFG.practiceAudio || ''; begin(); return; }
+    if (practice) { question = PRACTICE; speakText = ''; ansSec = CFG.practiceSec || CFG.answer; audioUrl = CFG.practiceAudio || ''; begin(); return; }
     $('qNum').textContent = '質問 ' + (idx + 1) + ' / ' + CFG.total; $('qText').textContent = '質問を読み込んでいます…';
-    post('zaito_video_question', { i: idx }).then(function (d) { question = d.question; audioUrl = d.audio || ''; begin(); })
+    post('zaito_video_question', { i: idx }).then(function (d) { question = d.question; speakText = d.speak || ''; ansSec = d.seconds || CFG.answer; audioUrl = d.audio || ''; begin(); })
       .catch(function (m) { $('qText').textContent = ''; err(m); $('resend').hidden = false; $('resend').onclick = openQ; });
   }
   function begin() {
-    $('qNum').textContent = practice ? '練習の質問' : '質問 ' + (idx + 1) + ' / ' + CFG.total;
+    $('qNum').textContent = (practice ? '練習の質問' : '質問 ' + (idx + 1) + ' / ' + CFG.total) + '・答える時間 ' + ansSec + '秒';
     $('qText').textContent = question;
     sayNow();
     think();
@@ -415,11 +417,11 @@ zaito_biz_head( '動画で質問に答える' );
     recorder.onstop = review;
     recorder.start(1000);
     $('qThink').hidden = true; $('qRec').hidden = false;
-    left = CFG.answer; setTimer('rec', left); recPeak = 0;
+    left = ansSec; setTimer('rec', left); recPeak = 0;
     tick = setInterval(function () {
       left--; setTimer('rec', left);
       // 録画を始めて5秒たっても音がほとんど入っていなければ、知らせる（録画は止めない）。
-      if (CFG.answer - left === 5 && recPeak < 0.05) err('マイクの音が入っていないようです。マイクが切れていないか、ほかのアプリが使っていないか確かめてください。');
+      if (ansSec - left === 5 && recPeak < 0.05) err('マイクの音が入っていないようです。マイクが切れていないか、ほかのアプリが使っていないか確かめてください。');
       if (left <= 0) stopRec();
     }, 1000);
   }
@@ -431,7 +433,7 @@ zaito_biz_head( '動画で質問に答える' );
     $('qReview').hidden = false;
     var can = retakes < 1;
     $('retake').disabled = !can;
-    $('retakeNote').textContent = can ? '撮り直しはあと1回できます（' + (CFG.answer - left) + '秒の回答）' : '撮り直しは使いました';
+    $('retakeNote').textContent = can ? '撮り直しはあと1回できます（' + (ansSec - left) + '秒の回答）' : '撮り直しは使いました';
     $('nextQ').textContent = practice ? '本番の質問へ進む' : (idx === CFG.total - 1 ? 'この回答で送る' : 'この回答で次へ');
   }
   $('recNow').onclick = startRec;

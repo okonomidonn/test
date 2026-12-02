@@ -289,7 +289,7 @@ function zaito_staging_seed() {
 }
 
 /**
- * Sales Link Japan の本番の求人と同じ中身の試験用の求人（録画面接5問）と、その企業を作る。トップの一番上に固定し、録画面接をオンにする。
+ * Sales Link Japan の本番の求人と同じ中身の試験用の求人（録画面接5問）と、その企業を作り、録画面接をオンにする。
  * 本番の求人は .github/workflows/prod-slj-setup.yml で作った。中身を本番で直したら、ここも合わせる。
  */
 function zaito_staging_slj_seed() {
@@ -348,17 +348,18 @@ function zaito_staging_slj_seed() {
 		'_job_confirm_remote'     => '1',
 		'_job_confirm_fee'        => '1',
 		'_job_video_questions'    => array(
-			'簡単に自己紹介をお願いします。',
-			'電話対応や接客の経験があれば教えてください。経験がなくても大丈夫です。この仕事ができそうだと思うかも教えてください。',
-			'週に何日、1日に何時間ほど働けますか。',
-			'ご自宅に、静かに通話できる環境はありますか。',
-			'この仕事に応募した理由を、簡単に教えてください。',
+			'自己紹介をお願いします（大学名・学部・学年など）。',
+			'電話対応や接客の経験があれば、教えてください（アルバイトなど。経験がなければ「ありません」で大丈夫です）。',
+			'週に何日、1日に何時間ほど働けるか教えてください（例：週3日・1日5時間）。',
+			'ご自宅に、静かに電話ができる環境はありますか（自分の部屋がある、など）。',
+			'この仕事に応募した理由を教えてください。',
 		),
-		'_zaito_top_until'        => gmdate( 'Y-m-d', current_time( 'timestamp' ) + 30 * DAY_IN_SECONDS ),
+		'_job_video_seconds'      => array( 60, 45, 30, 20, 60 ),
 	) as $k => $v ) {
 		update_post_meta( $jid, $k, $v );
 	}
 	delete_post_meta( $jid, '_zaito_closed' );
+	delete_post_meta( $jid, '_zaito_top_until' ); // トップには固定しない（自動テストの求人の固定とぶつかるため）。
 	return array( 'company' => $uid, 'job' => $jid );
 }
 
@@ -635,7 +636,7 @@ ol{padding-left:20px;margin:0}li{margin-bottom:8px}
 <div class="c"><h2>いまの立場</h2><p style="margin:0"><?php echo esc_html( $who ? implode( '・', $who ) : 'ログインしていません' ); ?></p></div>
 
 <?php $zaito_slj = get_posts( array( 'post_type' => 'job_listing', 'post_status' => 'any', 'posts_per_page' => 1, 'fields' => 'ids', 'meta_key' => '_zaito_stg_slj', 'meta_value' => '1' ) ); ?>
-<?php if ( isset( $_GET['slj'] ) ) : ?><div class="ok">Sales Link Japan の試験用の求人を用意しました（本番と同じ中身・録画面接5問・トップの一番上に固定）。録画面接もオンにしました。</div><?php endif; ?>
+<?php if ( isset( $_GET['slj'] ) ) : ?><div class="ok">Sales Link Japan の試験用の求人を用意しました（本番と同じ中身・録画面接5問）。録画面接もオンにしました。</div><?php endif; ?>
 <div class="c"><h2>Sales Link Japan の求人で、録画面接つきの応募を試す</h2>
 <?php if ( $zaito_slj ) : ?>
 <p style="margin:0 0 8px">求人：<a href="<?php echo esc_url( home_url( '/remote/' . zaito_direct_slug( $zaito_slj[0] ) . '/' ) ); ?>">完全在宅の法人向け電話アポ取り（週2〜3日・未経験OK）</a>（動画で答える質問5問）</p>

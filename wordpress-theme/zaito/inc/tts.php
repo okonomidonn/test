@@ -84,8 +84,8 @@ function zaito_tts_url( $text ) {
 /** 練習の質問（画面に出す文と、読み上げる文）。 */
 function zaito_tts_practice() {
 	return array(
-		'text'  => '練習：最近あった、ちょっとうれしかったことを教えてください（この回答は保存されず、企業にも届きません）。',
-		'speak' => '練習の質問です。最近あった、ちょっとうれしかったことを教えてください。',
+		'text'  => '練習：大学で学んでいることを、簡単に教えてください（この回答は保存されず、企業にも届きません）。',
+		'speak' => '練習の質問です。大学で学んでいることを、簡単に教えてください。',
 	);
 }
 
@@ -98,7 +98,7 @@ function zaito_tts_prepare_job( $job_id ) {
 	}
 	$qs = get_post_meta( (int) $job_id, '_job_video_questions', true );
 	foreach ( is_array( $qs ) ? $qs : array() as $q ) {
-		zaito_tts_url( $q );
+		zaito_tts_url( function_exists( 'zaito_video_spoken' ) ? zaito_video_spoken( $q ) : $q );
 	}
 	zaito_tts_url( zaito_tts_practice()['speak'] );
 }

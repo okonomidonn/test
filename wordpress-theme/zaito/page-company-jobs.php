@@ -146,9 +146,15 @@ zaito_biz_head( $zaito_form ? '求人の作成・編集' : '求人' );
       <div class="fld"><label for="zquestion">応募者への質問<span class="opt">任意</span></label><input type="text" id="zquestion" name="question" maxlength="200" value="<?php echo esc_attr( $zaito_v['question'] ); ?>" placeholder="例：週に何時間くらい働けそうですか？"></div>
       <?php if ( zaito_video_enabled() ) : ?>
       <fieldset class="fld"><legend>動画で答える質問<span class="opt">任意・5問まで</span></legend>
-        <p class="hint" style="margin-top:0">入れると、応募した人がzaitoの応募画面で、この質問に動画で答えます（1問60秒まで・考える時間<?php echo (int) zaito_video_think_seconds(); ?>秒・撮り直し1回）。回答はこの画面の「応募者」で見られ、応募から30日で自動で消えます。家族・出身地・宗教・支持政党など、採用で聞いてはいけないことは入れないでください。</p>
+        <p class="hint" style="margin-top:0">入れると、応募した人がzaitoの応募画面で、この質問に動画で答えます（答える時間は質問ごとに20〜60秒から選べます・考える時間<?php echo (int) zaito_video_think_seconds(); ?>秒・撮り直し1回）。質問の（ ）の中は画面にだけ出て、読み上げません。答え方の例を書くと、応募する人が答えやすくなります。回答はこの画面の「応募者」で見られ、応募から30日で自動で消えます。家族・出身地・宗教・支持政党など、採用で聞いてはいけないことは入れないでください。</p>
         <?php for ( $zaito_qi = 0; $zaito_qi < zaito_video_max_questions(); $zaito_qi++ ) : ?>
-          <input type="text" name="video_q[]" maxlength="120" aria-label="動画で答える質問<?php echo (int) ( $zaito_qi + 1 ); ?>" value="<?php echo esc_attr( isset( $zaito_v['video_q'][ $zaito_qi ] ) ? $zaito_v['video_q'][ $zaito_qi ] : '' ); ?>" placeholder="<?php echo esc_attr( 0 === $zaito_qi ? '例：自己紹介と、この仕事に応募した理由を教えてください。' : ( 1 === $zaito_qi ? '例：週に何日、どの時間帯なら働けますか。' : '質問' . ( $zaito_qi + 1 ) ) ); ?>" style="margin-top:6px">
+          <div style="display:flex;gap:8px;margin-top:6px">
+            <input type="text" name="video_q[]" maxlength="120" aria-label="動画で答える質問<?php echo (int) ( $zaito_qi + 1 ); ?>" value="<?php echo esc_attr( isset( $zaito_v['video_q'][ $zaito_qi ] ) ? $zaito_v['video_q'][ $zaito_qi ] : '' ); ?>" placeholder="<?php echo esc_attr( 0 === $zaito_qi ? '例：自己紹介をお願いします（大学名・学年など）。' : ( 1 === $zaito_qi ? '例：週に何日、どの時間帯なら働けますか（例：週3日・平日の午後）。' : '質問' . ( $zaito_qi + 1 ) ) ); ?>" style="flex:1;min-width:0">
+            <select name="video_sec[]" aria-label="質問<?php echo (int) ( $zaito_qi + 1 ); ?>の答える時間" style="width:auto;flex:none">
+              <?php $zaito_cur = isset( $zaito_v['video_sec'][ $zaito_qi ] ) ? (int) $zaito_v['video_sec'][ $zaito_qi ] : zaito_video_answer_seconds(); ?>
+              <?php foreach ( zaito_video_second_choices() as $zaito_s ) : ?><option value="<?php echo (int) $zaito_s; ?>"<?php selected( $zaito_cur, $zaito_s ); ?>><?php echo (int) $zaito_s; ?>秒</option><?php endforeach; ?>
+            </select>
+          </div>
         <?php endfor; ?>
       </fieldset>
       <?php endif; ?>
