@@ -100,6 +100,11 @@ zaito_biz_head( '応募する：' . $zaito_j['title'] );
       <h2>応募者情報</h2>
       <p>入力した内容は、応募先の企業に送られます。電話番号は、企業が面接の日程などを連絡するときに使います。メールアドレスは企業には送られません。</p>
       <?php if ( $zaito_new ) : ?>
+      <?php // LINE・Googleで続けると、登録済みの人はログインして、はじめての人は登録して、このフォームに戻ってくる（名前などが入った状態で開く）。 ?>
+      <?php ob_start(); $zaito_has_social = zaito_social_buttons( wp_make_link_relative( $zaito_j['url'] ), '続ける' ); $zaito_social_html = ob_get_clean(); ?>
+      <?php if ( $zaito_has_social ) : ?>
+      <div class="fld"><p style="margin:0 0 8px;font-weight:700">LINE・Googleで続ける</p><?php echo $zaito_social_html; // エスケープ済み ?><p class="hint">すでにLINE・Googleでzaitoに登録している方も、こちらから続けると、入力を省けます。</p><div class="or-line" style="margin-top:12px">または、メールアドレスで応募</div></div>
+      <?php endif; ?>
       <div class="fld"><label for="zemail">メールアドレス<span class="req">必須</span></label><input type="email" id="zemail" name="email" maxlength="120" autocomplete="email" inputmode="email" required value="<?php echo esc_attr( $zaito_v['email'] ); ?>" placeholder="example@gmail.com"><p class="hint">はじめての方は、この応募でzaitoにも無料で登録されます。企業からの連絡が届いたときに、このアドレスにお知らせします。すでに登録している方は、<a href="<?php echo esc_url( zaito_mypage_url() ); ?>">マイページからログイン</a>してください。</p></div>
       <div class="hp" aria-hidden="true" style="position:absolute;left:-9999px"><label>Webサイト<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
       <?php endif; ?>
