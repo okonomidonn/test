@@ -76,8 +76,8 @@ function zaito_video_total_minutes( $job_id ) {
 	if ( ! $secs ) {
 		return 0;
 	}
-	// 本番の質問の、考える時間と答える時間の合計（四捨五入）。早く答え終わる人が多いので、練習や確かめる時間は足さない（2026-12-02 運営の判断）。
-	$t = array_sum( $secs ) + count( $secs ) * zaito_video_think_seconds();
+	// 練習1問と本番の質問の、考える時間と答える時間の合計（四捨五入）。早く答え終わる人が多いので、確かめる時間などの余裕は足さない（2026-12-02 運営の判断）。
+	$t = array_sum( $secs ) + count( $secs ) * zaito_video_think_seconds() + zaito_video_practice_seconds() + zaito_video_think_seconds();
 	return (int) max( 2, round( $t / 60 ) );
 }
 /** 答える時間の書き方（「60秒」「20〜60秒」）。 */
