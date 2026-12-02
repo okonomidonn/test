@@ -222,3 +222,19 @@ fieldset.fld{border:0;padding:0}
 .fld .tel3{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center;max-width:360px}
 .fld .tel3 input{text-align:center;padding:0 8px}
 .fld .tel3 span{color:var(--z-text-4)}
+/* 企業の画面：応募の状態のボタン（page-chat.php） */
+.side-card .st-now{margin:0 0 10px;font-size:14px}
+.side-card .st-now b{font-size:16px;color:var(--z-navy)}
+.side-card .st-now span{color:var(--z-text-3);font-size:13px}
+.side-card .st-acts{display:flex;flex-direction:column;gap:8px}
+.side-card .st-form{margin:0}
+.side-card .st-form .btn,.side-card .st-offer>summary{width:100%;justify-content:center}
+.side-card .st-offer>summary{list-style:none;cursor:pointer}
+.side-card .st-offer>summary::-webkit-details-marker{display:none}
+.side-card .st-offer[open]>summary{margin-bottom:8px}
+.side-card .st-offer[open]{padding:10px;border:1px solid var(--z-line);border-radius:12px}
+.side-card .st-date{display:flex;flex-direction:column;gap:4px;margin:0 0 8px;font-size:13px;font-weight:700}
+.side-card .st-date small{font-weight:400;color:var(--z-text-3)}
+.side-card .st-date input{height:42px;border:1px solid var(--z-border-input,#D5DAE3);border-radius:10px;padding:0 10px;font:inherit}
+.side-card .st-note{margin:8px 0 0;font-size:12px;color:var(--z-text-3);line-height:1.6}
+.side-card .st-no{color:#B42318}

@@ -69,6 +69,7 @@ function zaito_direct_admin_page() {
         'jobs'      => '求人の審査' . ( $c['jobs'] ? '（' . $c['jobs'] . '）' : '' ),
         'apps'      => '応募・やりとり',
         'offers'    => '内定・成果報酬' . ( $c['offers'] ? '（未請求 ' . $c['offers'] . '）' : '' ),
+        'starts'    => '働き始めたかの確認' . ( count( zaito_direct_start_check_apps() ) ? '（' . count( zaito_direct_start_check_apps() ) . '）' : '' ),
         'settings'  => '設定',
     );
     if ( ! isset( $tabs[ $tab ] ) ) {
@@ -164,7 +165,7 @@ function zaito_handle_direct_admin_company() {
                 '求人を作成する',
                 home_url( '/company-jobs/?new=1' ),
                 '',
-                '応募者に内定を出したら、応募の状態を「内定」にしてください。成果報酬は、その応募者が働き始めた時点で発生します。',
+                '採用を決めたら、応募のやりとりの画面で「採用する（内定）」を押してください。成果報酬は、その応募者が働き始めた時点で発生します。',
                 zaito_direct_from()
             );
         }
@@ -337,7 +338,7 @@ function zaito_direct_admin_tab_offers() {
         $fs  = (string) get_post_meta( $a->ID, 'fee_status', true );
         echo '<tr><td>' . esc_html( mysql2date( 'Y/n/j', get_post_meta( $a->ID, 'offer_at', true ) ) ) . '</td>';
         echo '<td>' . esc_html( zaito_company_name( (int) get_post_meta( $a->ID, 'company_id', true ) ) ) . '<br><small>' . esc_html( $job ? $job->post_title : '' ) . '</small></td>';
-        echo '<td>' . esc_html( get_post_meta( $a->ID, 'applicant_name', true ) ) . '</td>';
+        echo '<td>' . esc_html( get_post_meta( $a->ID, 'applicant_name', true ) ) . ( get_post_meta( $a->ID, 'start_date', true ) ? '<br><small>働き始める日 ' . esc_html( get_post_meta( $a->ID, 'start_date', true ) ) . '</small>' : '' ) . '</td>';
         echo '<td>' . esc_html( zaito_direct_app_statuses()[ zaito_direct_app_status( $a->ID ) ] ) . ( 'offer' !== zaito_direct_app_status( $a->ID ) ? '<br><small>内定のあとに状態が変わっています</small>' : '' ) . '</td><td>';
         echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
         wp_nonce_field( 'zaito_direct_admin_fee_' . $a->ID );
@@ -368,6 +369,114 @@ function zaito_handle_direct_admin_fee() {
     exit;
 }
 add_action( 'admin_post_zaito_direct_admin_fee', 'zaito_handle_direct_admin_fee' );
+
+/* ---------- 働き始めたかの確認（運営が応募者に手でメールを送る） ---------- */
+
+/**
+ * 応募者に「働き始めましたか」と聞く相手。企業が「採用する」を押し忘れていても、成果報酬をつかめるようにする。
+ * - 面接・面談のまま14日たった応募
+ * - やりとり中のまま21日たった応募
+ * - 採用（内定）から14日たった、または働き始める日を過ぎた応募
+ * 運営が「送った」か「働き始めた」「働いていない」を記録したものは出さない。
+ */
+function zaito_direct_start_check_apps() {
+    static $cache = null;
+    if ( null !== $cache ) {
+        return $cache;
+    }
+    $now   = current_time( 'timestamp' );
+    $cache = array_values( array_filter( zaito_direct_applications( 'all' ), function ( $a ) use ( $now ) {
+        if ( get_post_meta( $a->ID, 'start_check', true ) ) {
+            return false;
+        }
+        $st  = zaito_direct_app_status( $a->ID );
+        $at  = strtotime( (string) get_post_meta( $a->ID, 'status_at', true ) );
+        $age = $at ? ( $now - $at ) / DAY_IN_SECONDS : 0;
+        if ( 'interview' === $st ) {
+            return $age >= 14;
+        }
+        if ( 'talking' === $st ) {
+            return $age >= 21;
+        }
+        if ( 'offer' === $st ) {
+            $start = (string) get_post_meta( $a->ID, 'start_date', true );
+            return $start ? $start <= current_time( 'Y-m-d' ) : $age >= 14;
+        }
+        return false;
+    } ) );
+    return $cache;
+}
+
+/** 応募者に送るメールの下書き（運営が自分のメールソフトで直してから送る）。 */
+function zaito_direct_start_check_mail( $a ) {
+    $job     = get_post( (int) get_post_meta( $a->ID, 'job_id', true ) );
+    $company = zaito_company_name( (int) get_post_meta( $a->ID, 'company_id', true ) );
+    $name    = (string) get_post_meta( $a->ID, 'applicant_name', true );
+    $subject = '【zaito】「' . ( $job ? $job->post_title : '' ) . '」のその後について';
+    $body    = $name . " 様\n\nzaito運営です。\n" . get_the_date( 'n月j日', $a ) . 'に、zaitoから「' . ( $job ? $job->post_title : '' ) . '」（' . $company . "）にご応募いただき、ありがとうございました。\n\n"
+        . "その後、お仕事は始まりましたか。お手数ですが、次のどれに当てはまるか、このメールへの返信で教えてください。\n\n"
+        . "1. 働き始めた（始めた日も教えてください）\n2. まだ選考中\n3. 見送りになった・辞退した\n\n"
+        . "いただいた内容は、企業とのやりとりが止まっていないかの確認と、サービスの改善に使います。\n\nzaito運営\ninfo@zaito-work.com\n";
+    return array( $subject, $body );
+}
+
+function zaito_direct_admin_tab_starts() {
+    $apps   = zaito_direct_start_check_apps();
+    $labels = zaito_direct_app_statuses();
+    echo '<p>応募者に「働き始めましたか」とメールで聞く相手です。面接・面談のまま14日、やりとり中のまま21日、採用から14日（働き始める日があればその日）たった応募が出ます。「メールを作る」で下書きが開くので、直してから送ってください。送ったら「送った」、返事が来たら結果を押すと、この一覧から消えます。</p>';
+    echo '<table class="widefat striped"><thead><tr><th>応募者</th><th>企業・求人</th><th>今の状態</th><th>メール</th><th>記録</th></tr></thead><tbody>';
+    if ( ! $apps ) {
+        echo '<tr><td colspan="5">いま確認する応募はありません。</td></tr>';
+    }
+    foreach ( $apps as $a ) {
+        $job   = get_post( (int) get_post_meta( $a->ID, 'job_id', true ) );
+        $email = (string) get_post_meta( (int) get_post_meta( $a->ID, 'interest_id', true ), 'email', true );
+        list( $subj, $body ) = zaito_direct_start_check_mail( $a );
+        $mailto = 'mailto:' . rawurlencode( $email ) . '?subject=' . rawurlencode( $subj ) . '&body=' . rawurlencode( $body );
+        $st     = zaito_direct_app_status( $a->ID );
+        $start  = (string) get_post_meta( $a->ID, 'start_date', true );
+        echo '<tr><td>' . esc_html( get_post_meta( $a->ID, 'applicant_name', true ) ) . '<br><small>' . esc_html( $email ) . '</small></td>';
+        echo '<td>' . esc_html( zaito_company_name( (int) get_post_meta( $a->ID, 'company_id', true ) ) ) . '<br><small>' . esc_html( $job ? $job->post_title : '' ) . '</small></td>';
+        echo '<td>' . esc_html( $labels[ $st ] ) . '<br><small>' . esc_html( mysql2date( 'Y/n/j', get_post_meta( $a->ID, 'status_at', true ) ) ) . 'から' . ( $start ? '・働き始める日 ' . esc_html( $start ) : '' ) . '</small></td>';
+        echo '<td><a class="button" href="' . esc_attr( $mailto ) . '">メールを作る</a> <a href="' . esc_url( zaito_direct_chat_url( $a->ID ) ) . '" target="_blank">やりとりを見る</a></td><td>';
+        echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:flex;gap:4px;flex-wrap:wrap">';
+        wp_nonce_field( 'zaito_direct_start_check_' . $a->ID );
+        echo '<input type="hidden" name="action" value="zaito_direct_start_check"><input type="hidden" name="app_id" value="' . (int) $a->ID . '">';
+        echo '<input type="date" name="started_on" title="働き始めた日"> <button class="button button-primary" name="to" value="started">働き始めた</button> <button class="button" name="to" value="not">働いていない</button> <button class="button" name="to" value="sent">送った</button></form></td></tr>';
+    }
+    echo '</tbody></table>';
+}
+
+function zaito_handle_direct_start_check() {
+    $app_id = isset( $_POST['app_id'] ) ? (int) $_POST['app_id'] : 0;
+    check_admin_referer( 'zaito_direct_start_check_' . $app_id );
+    if ( ! current_user_can( 'manage_options' ) ) {
+        wp_die( '権限がありません' );
+    }
+    $to = isset( $_POST['to'] ) ? sanitize_key( $_POST['to'] ) : '';
+    if ( in_array( $to, array( 'started', 'not', 'sent' ), true ) && 'zaito_application' === get_post_type( $app_id ) ) {
+        update_post_meta( $app_id, 'start_check', $to . ' ' . current_time( 'mysql' ) );
+        if ( 'started' === $to ) {
+            $on = isset( $_POST['started_on'] ) ? sanitize_text_field( wp_unslash( $_POST['started_on'] ) ) : '';
+            if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $on ) ) {
+                update_post_meta( $app_id, 'start_date', $on );
+            }
+            // 企業が「採用する」を押していなくても、成果報酬の一覧に載せる。
+            if ( ! get_post_meta( $app_id, 'offer_at', true ) ) {
+                update_post_meta( $app_id, 'offer_at', current_time( 'mysql' ) );
+                update_post_meta( $app_id, 'fee_status', 'unbilled' );
+                update_post_meta( $app_id, 'fee_note', '応募者への確認で、働き始めたと分かった（企業の採用の記録なし）' );
+                $default = (string) get_option( 'zaito_direct_fee_default', '' );
+                if ( '' !== $default ) {
+                    update_post_meta( $app_id, 'fee_amount', $default );
+                }
+            }
+        }
+    }
+    wp_safe_redirect( add_query_arg( 'done', '1', zaito_direct_admin_url( 'starts' ) ) );
+    exit;
+}
+add_action( 'admin_post_zaito_direct_start_check', 'zaito_handle_direct_start_check' );
 
 function zaito_direct_admin_tab_settings() {
     echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';

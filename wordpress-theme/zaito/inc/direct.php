@@ -802,11 +802,25 @@ function zaito_handle_direct_set_status() {
     if ( 0 !== strpos( $back, home_url() ) ) {
         $back = home_url( '/company-applicants/' );
     }
-    if ( (int) get_post_meta( $app_id, 'company_id', true ) !== $user->ID || ! array_key_exists( $status, zaito_direct_app_statuses() ) ) {
+    // 企業が選べるのは「面接・面談」「採用（内定）」「見送り（不採用）」だけ。新着→やりとり中は自動、辞退は応募者か運営がつける。
+    if ( (int) get_post_meta( $app_id, 'company_id', true ) !== $user->ID || ! in_array( $status, array( 'interview', 'offer', 'rejected' ), true ) ) {
         wp_safe_redirect( $back );
         exit;
     }
     $old = zaito_direct_app_status( $app_id );
+    // 結果を伝えたあと（採用・見送り・辞退）は、状態を変えない（採用の「働き始める日」の保存だけ受け付ける）。
+    if ( in_array( $old, array( 'offer', 'rejected', 'declined' ), true ) && ! ( 'offer' === $old && 'offer' === $status ) ) {
+        wp_safe_redirect( $back );
+        exit;
+    }
+    $start = isset( $_POST['start_date'] ) ? sanitize_text_field( wp_unslash( $_POST['start_date'] ) ) : '';
+    if ( 'offer' === $status && preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $start, $zaito_m ) && checkdate( (int) $zaito_m[2], (int) $zaito_m[3], (int) $zaito_m[1] ) ) {
+        $had = (string) get_post_meta( $app_id, 'start_date', true );
+        update_post_meta( $app_id, 'start_date', $start );
+        if ( 'offer' === $old && $had !== $start ) {
+            wp_mail( zaito_direct_ops_email(), '【zaito運営】働き始める日が入りました: ' . get_post_meta( $app_id, 'applicant_name', true ), zaito_company_name( $user->ID ) . "\n働き始める日: " . $start . "\n\n" . admin_url( 'admin.php?page=zaito-direct&tab=offers' ) );
+        }
+    }
     if ( $old !== $status ) {
         update_post_meta( $app_id, 'status', $status );
         update_post_meta( $app_id, 'status_at', current_time( 'mysql' ) );
@@ -899,7 +913,8 @@ function zaito_direct_notify_ops_offer( $app_id ) {
         zaito_direct_ops_email(),
         '【zaito運営】内定が出ました（成果報酬の対象）',
         zaito_company_name( (int) get_post_meta( $app_id, 'company_id', true ) ) . '「' . ( $job ? $job->post_title : '' ) . '」' . "\n"
-        . '応募者: ' . get_post_meta( $app_id, 'applicant_name', true ) . "\n\n"
+        . '応募者: ' . get_post_meta( $app_id, 'applicant_name', true ) . "\n"
+        . '働き始める日: ' . ( get_post_meta( $app_id, 'start_date', true ) ? get_post_meta( $app_id, 'start_date', true ) : '未定' ) . "\n\n"
         . admin_url( 'admin.php?page=zaito-direct&tab=offers' )
     );
 }

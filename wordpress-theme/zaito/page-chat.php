@@ -156,19 +156,37 @@ if ( $zaito_is_co ) {
       </div>
       <div class="side-card">
         <h3>応募の状態</h3>
-        <form class="status-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="zstatus">
-          <input type="hidden" name="action" value="zaito_direct_set_status">
-          <input type="hidden" name="application_id" value="<?php echo (int) $zaito_app; ?>">
-          <input type="hidden" name="back" value="<?php echo esc_url( zaito_direct_chat_url( $zaito_app ) ); ?>">
-          <?php wp_nonce_field( 'zaito_direct_status_' . $zaito_app ); ?>
-          <select name="status" aria-label="応募の状態"<?php disabled( ! $zaito_can ); ?>>
-            <?php foreach ( $zaito_lbl as $zaito_k => $zaito_l ) : ?>
-              <option value="<?php echo esc_attr( $zaito_k ); ?>"<?php selected( $zaito_st, $zaito_k ); ?>><?php echo esc_html( $zaito_l ); ?></option>
-            <?php endforeach; ?>
-          </select>
-          <button type="submit" class="btn btn-g"<?php disabled( ! $zaito_can ); ?>>変更</button>
-        </form>
-        <p style="margin-top:10px">内定を出したら「内定」にしてください。成果報酬は、その学生が働き始めた時点で発生します。「内定」と「不採用」は、応募者にメールでも知らせます。</p>
+        <?php
+        // 企業が押すのは「面接・面談に進める」「採用する」「見送る」の3つだけ。新着→やりとり中は、企業が最初に返信したときに自動で変わる。
+        $zaito_sat   = (string) get_post_meta( $zaito_app, 'status_at', true );
+        $zaito_start = (string) get_post_meta( $zaito_app, 'start_date', true );
+        $zaito_final = in_array( $zaito_st, array( 'offer', 'rejected', 'declined' ), true );
+        $zaito_sbtn  = function ( $to, $label, $cls, $confirm, $extra = '' ) use ( $zaito_app, $zaito_can ) {
+            echo '<form class="st-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" onsubmit="return confirm(' . esc_attr( wp_json_encode( $confirm ) ) . ')">';
+            echo '<input type="hidden" name="action" value="zaito_direct_set_status"><input type="hidden" name="application_id" value="' . (int) $zaito_app . '"><input type="hidden" name="status" value="' . esc_attr( $to ) . '"><input type="hidden" name="back" value="' . esc_url( zaito_direct_chat_url( $zaito_app ) ) . '">';
+            wp_nonce_field( 'zaito_direct_status_' . $zaito_app );
+            echo $extra; // 呼び出し側で組み立てた固定のHTML
+            echo '<button type="submit" class="btn ' . esc_attr( $cls ) . '"' . disabled( ! $zaito_can, true, false ) . '>' . esc_html( $label ) . '</button></form>';
+        };
+        ?>
+        <p class="st-now">今の状態：<b><?php echo esc_html( $zaito_lbl[ $zaito_st ] ); ?></b><?php echo $zaito_sat ? '<span>（' . esc_html( mysql2date( 'n月j日', $zaito_sat ) ) . 'から）</span>' : ''; ?></p>
+        <?php if ( 'offer' === $zaito_st ) : ?>
+          <p>採用の連絡は、応募した人にメールでも届いています。<?php echo $zaito_start ? '働き始める日：<b>' . esc_html( mysql2date( 'Y年n月j日', $zaito_start ) ) . '</b>' : '働き始める日が決まったら、下で入れてください。'; ?></p>
+          <?php $zaito_sbtn( 'offer', '働き始める日を保存', 'btn-g', '働き始める日を保存しますか？', '<label class="st-date">働き始める日<input type="date" name="start_date" value="' . esc_attr( $zaito_start ) . '" required></label>' ); ?>
+        <?php elseif ( $zaito_final ) : ?>
+          <p><?php echo 'rejected' === $zaito_st ? '見送りの連絡は、応募した人にメールでも届いています。' : 'この応募は辞退されました。'; ?></p>
+        <?php else : ?>
+          <div class="st-acts">
+            <?php if ( 'interview' !== $zaito_st ) : ?>
+              <?php $zaito_sbtn( 'interview', '面接・面談に進める', 'btn-g', '「面接・面談」にしますか？（応募した人にはメールは届きません。日程は、このメッセージで伝えてください）' ); ?>
+            <?php endif; ?>
+            <details class="st-offer"><summary class="btn btn-p">採用する（内定）</summary>
+              <?php $zaito_sbtn( 'offer', 'この内容で採用を伝える', 'btn-p', '採用（内定）にしますか？応募した人に、採用の連絡がメールで届きます。', '<label class="st-date">働き始める日<small>決まっていれば</small><input type="date" name="start_date"></label><p class="st-note">採用した方が働き始めた時点で、掲載のお申し込みのときにご案内した成果報酬が発生します。</p>' ); ?>
+            </details>
+            <?php $zaito_sbtn( 'rejected', '見送る（不採用）', 'btn-g st-no', '見送り（不採用）にしますか？応募した人に、今回は見送りになったことがメールで届きます。元には戻せません。' ); ?>
+          </div>
+          <p class="st-note">「採用する」「見送る」を押すと、応募した人にメールで結果が届きます。「新着」から「やりとり中」へは、最初に返信したときに自動で変わります。</p>
+        <?php endif; ?>
       </div>
       <div class="side-card">
         <h3>やりとりのお願い</h3>
@@ -176,7 +194,7 @@ if ( $zaito_is_co ) {
           <li>応募から1営業日以内に、最初のご連絡をお願いします（電話でもこのメッセージでもかまいません）</li>
           <li>日程調整と結果の連絡は、このメッセージに残してください。電話で伝えたときも、ここに一言残すと行き違いを防げます</li>
           <li>面接で使うZoomやGoogle MeetのURLも、ここで送れます</li>
-          <li>内定を出したら、応募の状態を「内定」にしてください</li>
+          <li>採用を決めたら、「応募の状態」の「採用する（内定）」を押してください</li>
         </ul>
       </div>
     <?php else : ?>

@@ -344,7 +344,7 @@ function zaito_staging_slj_seed() {
 		'_job_target_text'        => '大学生歓迎・営業未経験OK',
 		'_job_tags'               => array( 'gakusei', 'mikeiken' ),
 		'_job_screening_question' => '',
-		'_job_auto_reply_message' => 'ご応募ありがとうございます。Sales Link Japanです。動画の回答を確認して、こちらからご連絡します。',
+		'_job_auto_reply_message' => "ご応募と録画面接へのご回答、ありがとうございます。Sales Link Japanの大北です。\nいただいた回答を拝見し、3営業日以内に、このメッセージで選考の結果をご連絡します。面談に進んでいただく方には、Zoomでの面談（30分ほど）の日程もあわせてご案内します。",
 		'_job_confirm_remote'     => '1',
 		'_job_confirm_fee'        => '1',
 		'_job_video_questions'    => array(
@@ -699,7 +699,7 @@ ol{padding-left:20px;margin:0}li{margin-bottom:8px}
 <li>info@ に「【試験環境・本来の宛先 stg-company@…】新しい応募がありました」が届く</li>
 <li>「企業として見る」→ 応募者 → テスト 学生 → 動画を再生する → メッセージを送る（面接の日程など）</li>
 <li>info@ に「【試験環境・本来の宛先 stg-student@…】…からメッセージが届きました」が届く。メールのボタンか「学生として見る」から、学生として返信する</li>
-<li>企業に戻って、応募の状態を「面接」「内定」「不採用」に変える（内定と不採用は、学生にメールが届く）</li>
+<li>企業に戻って、「面接・面談に進める」「採用する（内定）」「見送る（不採用）」のボタンを押す（採用と見送りは、学生にメールが届く）</li>
 </ol></div>
 </main></body></html>
 	<?php

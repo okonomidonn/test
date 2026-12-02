@@ -320,12 +320,16 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
     await cp.waitForTimeout(2500);
     const msgs = Number(php(`echo count( get_posts( array( 'post_type' => 'zaito_message', 'post_status' => 'any', 'fields' => 'ids', 'posts_per_page' => -1, 'meta_query' => array( array( 'key' => 'conversation_id', 'value' => ${appId} ) ) ) ) );`));
     ok('9d 企業からの返信', `メッセージの数 ${msgs}`);
-    await cp.locator('#zstatus select[name=status]').selectOption('offer');
+    // 採用する（内定）：ボタンを開いて、働き始める日を入れて送る（確認の窓は「OK」）。
+    await cp.locator('.st-offer > summary').click();
+    const of = cp.locator('.st-offer form').first();
+    await of.locator('[name=start_date]').fill('2027-01-05');
     cp.once('dialog', d => d.accept());
-    await submit(cp, cp.locator('#zstatus'), '変更');
+    await submit(cp, of, 'この内容で採用を伝える');
     await shot(cp, '12_company_offer');
     const ast = php(`echo get_post_meta( ${appId}, 'status', true );`);
-    ast === 'offer' ? ok('9e 内定', '応募の状態が「内定」になった') : ng('9e 内定', '応募の状態が ' + ast);
+    const asd = php(`echo get_post_meta( ${appId}, 'start_date', true );`);
+    ast === 'offer' && asd === '2027-01-05' ? ok('9e 採用（内定）', '「採用する」で内定になり、働き始める日も入った') : ng('9e 採用（内定）', `応募の状態が ${ast}、働き始める日 ${asd}`);
 
     // 10. 学生が返信を見る
     await go(sp, `/chat/?c=${appId}`);

@@ -120,7 +120,7 @@ jobs:
               '_job_target_text'        => '大学生歓迎・営業未経験OK',
               '_job_tags'               => array( 'gakusei', 'mikeiken' ),
               '_job_screening_question' => '',
-              '_job_auto_reply_message' => 'ご応募ありがとうございます。Sales Link Japanです。動画の回答を確認して、こちらからご連絡します。',
+              '_job_auto_reply_message' => "ご応募と録画面接へのご回答、ありがとうございます。Sales Link Japanの大北です。\nいただいた回答を拝見し、3営業日以内に、このメッセージで選考の結果をご連絡します。面談に進んでいただく方には、Zoomでの面談（30分ほど）の日程もあわせてご案内します。",
               '_job_confirm_remote'     => '1',
               '_job_confirm_fee'        => '1',
               '_job_video_questions'    => array(
