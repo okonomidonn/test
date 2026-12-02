@@ -528,6 +528,26 @@ function zaito_staging_panel() {
 			wp_safe_redirect( home_url( '/?zaito_stg_panel=1&slj=1' ) );
 			exit;
 		}
+		if ( 'slj_reset' === $do ) {
+			// Sales Link Japan の試験用の求人への応募（メッセージ・動画も）を消し、このブラウザの学生と企業のログインを外して、求人ページから最初からやり直す。
+			$g = zaito_staging_slj_seed();
+			foreach ( get_posts( array( 'post_type' => 'zaito_application', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids', 'meta_key' => 'job_id', 'meta_value' => $g['job'] ) ) as $a ) {
+				foreach ( zaito_direct_messages( $a ) as $m ) {
+					wp_delete_post( $m->ID, true );
+				}
+				if ( function_exists( 'zaito_video_delete' ) ) {
+					zaito_video_delete( $a, 'deleted' );
+				}
+				wp_delete_post( $a, true );
+			}
+			wp_clear_auth_cookie();
+			$opts = array( 'expires' => time() - HOUR_IN_SECONDS, 'path' => '/', 'secure' => is_ssl(), 'samesite' => 'Lax' );
+			foreach ( array( 'zaito_my', 'zaito_myf', 'zaito_member', 'zaito_m' ) as $c ) {
+				setcookie( $c, '', $opts );
+			}
+			wp_safe_redirect( home_url( '/remote/' . zaito_direct_slug( $g['job'] ) . '/' ) );
+			exit;
+		}
 		if ( 'slj_company' === $do ) {
 			$g = zaito_staging_slj_seed();
 			wp_clear_auth_cookie();
@@ -626,6 +646,7 @@ ol{padding-left:20px;margin:0}li{margin-bottom:8px}
 </ol>
 <p class="n">録画面接は、この求人を作ったときにオンにしています。上の「録画面接」でオフにすると、動画の質問は出ません。</p>
 <?php echo $btn( 'slj_company', 'Sales Link Japan（試験用）として見る（応募者の一覧へ）', true ); // エスケープ済み ?>
+<?php echo $btn( 'slj_reset', '最初から試す（この求人への応募を消し、学生・企業のログインを外して求人ページへ）' ); // エスケープ済み ?>
 <?php echo $btn( 'slj', '求人を作り直す' ); // エスケープ済み ?>
 <?php else : ?>
 <?php echo $btn( 'slj', 'Sales Link Japan の試験用の求人を作る', true ); // エスケープ済み ?>
