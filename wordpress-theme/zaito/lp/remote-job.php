@@ -166,22 +166,16 @@ zaito_remote_head( $zaito_title, $zaito_desc, zaito_remote_url( $zaito_j['slug']
         ?>
         <?php if ( $zaito_vq ) : ?>
         <div class="vbox">
-          <p class="vbox-h"><span class="ms" aria-hidden="true">videocam</span>応募したら、その場で一次面接まで終わります</p>
-          <p>この求人は「録画面接」です。面接の日程を合わせる必要はありません。応募フォームを送ると、すぐに<?php echo esc_html( $zaito_j['company'] ); ?>からの質問<?php echo count( $zaito_vq ); ?>問に動画で答える面接に進みます。スマホひとつで、好きな時間に家から、<b>約<?php echo (int) $zaito_vmn; ?>分</b>で終わります。</p>
-          <ul>
-            <li>質問は1問ずつ画面に出て、読み上げられます。</li>
-            <li>考える時間は<?php echo (int) zaito_video_think_seconds(); ?>秒、答える時間は1問<?php echo esc_html( $zaito_vsl ); ?>です。早く答え終わったら、ボタンで止められます。</li>
-            <li>最初に、記録されない練習の質問があります。撮り直しも1問につき1回できます。</li>
-            <li>動画を見られるのは<?php echo esc_html( $zaito_j['company'] ); ?>とzaitoの運営だけです。応募から<?php echo (int) zaito_video_keep_days(); ?>日で自動で消えます。</li>
-          </ul>
+          <p class="vbox-h">応募したら、その場で一次面接まで終わります</p>
+          <p>この求人は録画面接です。応募フォームを送ると、そのまま質問<?php echo count( $zaito_vq ); ?>問に動画で答えます（約<?php echo (int) $zaito_vmn; ?>分）。面接の日程調整はいりません。</p>
         </div>
         <?php endif; ?>
         <ol class="aflow">
-          <li><div class="tx"><b>応募フォームを送る</b><p>氏名・生年月日・お住まいの都道府県・電話番号・在学状況などを入れて送ります。はじめての方は、メールアドレスも入れると、zaitoへの無料登録も一緒に済みます。</p><p>電話番号は、企業が面接の日程などを連絡するときに使います。メールアドレスは企業には送られません。</p></div><?php echo $zaito_img( '2-apply.webp', '応募フォームの画面' ); // エスケープ済み ?></li>
+          <li><div class="tx"><b>応募フォームを送る</b><p>氏名や連絡先などを入れて送ります。はじめての方は、メールアドレスを入れると登録も済みます。</p></div><?php echo $zaito_img( '2-apply.webp', '応募フォームの画面' ); // エスケープ済み ?></li>
           <?php if ( $zaito_vq ) : ?>
-          <li><div class="tx"><b>録画面接に答える（<?php echo count( $zaito_vq ); ?>問・約<?php echo (int) $zaito_vmn; ?>分）</b><p>応募フォームを送ると、そのまま録画面接の画面に進みます。カメラとマイクを使うので、iPhoneはSafari、AndroidはChromeで開いてください。</p><p>動画を送り終えると、応募が<?php echo esc_html( $zaito_j['company'] ); ?>に届きます。</p></div><?php echo $zaito_img( '3-video.webp', '録画面接の画面' ); // エスケープ済み ?></li>
+          <li><div class="tx"><b>録画面接に答える（<?php echo count( $zaito_vq ); ?>問・約<?php echo (int) $zaito_vmn; ?>分）</b><p>応募フォームを送ると、そのまま始まります。スマホで答えられます。</p></div><?php echo $zaito_img( '3-video.webp', '録画面接の画面' ); // エスケープ済み ?></li>
           <?php endif; ?>
-          <li><div class="tx"><b>企業とメッセージでやりとり</b><p><?php echo esc_html( $zaito_j['company'] ); ?>から、zaitoのメッセージで連絡が届きます。届いたときはメールでもお知らせします。面接や面談は、Zoomなどのオンラインで行います。</p></div><?php echo $zaito_img( '4-message.webp', 'メッセージの画面' ); // エスケープ済み ?></li>
+          <li><div class="tx"><b>企業とメッセージでやりとり</b><p><?php echo esc_html( $zaito_j['company'] ); ?>から、zaitoのメッセージで連絡が届きます。面接はオンラインです。</p></div><?php echo $zaito_img( '4-message.webp', 'メッセージの画面' ); // エスケープ済み ?></li>
         </ol>
         <p class="aflow-note">画面は見本です。</p>
       </section>

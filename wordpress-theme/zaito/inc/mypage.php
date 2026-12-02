@@ -319,6 +319,7 @@ function zaito_handle_my_data() {
         'state'        => 'member',
         'email'        => (string) get_post_meta( $id, 'email', true ),
         'prefs'        => $prefs,
+        'apply'        => zaito_my_apply_values( $id ),
         'favorites'    => array_values( array_filter( array_map( 'zaito_my_job_summary', $favs ) ) ),
         'unsubscribed' => (bool) get_post_meta( $id, 'unsubscribed', true ),
         'verified'     => zaito_interest_verified( $id ),
@@ -327,6 +328,83 @@ function zaito_handle_my_data() {
 }
 add_action( 'wp_ajax_zaito_my_data', 'zaito_handle_my_data' );
 add_action( 'wp_ajax_nopriv_zaito_my_data', 'zaito_handle_my_data' );
+
+/**
+ * 応募に使う情報（次の応募フォームに入る）。姓と名を分けて聞く前の登録は、名前を最初の空白で分けて返す。
+ */
+function zaito_my_apply_values( $id ) {
+    $v = array();
+    foreach ( array( 'name_last', 'name_first', 'kana_last', 'kana_first', 'birthdate', 'pref', 'tel' ) as $k ) {
+        $v[ $k ] = (string) get_post_meta( $id, $k, true );
+    }
+    if ( '' === $v['name_last'] && '' !== (string) get_post_meta( $id, 'name', true ) ) {
+        $parts           = preg_split( '/[\s　]+/u', trim( (string) get_post_meta( $id, 'name', true ) ), 2 );
+        $v['name_last']  = $parts[0];
+        $v['name_first'] = isset( $parts[1] ) ? $parts[1] : '';
+    }
+    return $v;
+}
+
+/**
+ * 応募に使う情報の保存。空の欄はそのまま空にできる。入っている欄は、応募フォームと同じ決まりで確かめる。
+ */
+function zaito_handle_my_save_apply() {
+    $id = zaito_my_id();
+    if ( ! $id ) {
+        wp_send_json_error( array( 'message' => 'ログインし直してください' ), 401 );
+    }
+    if ( zaito_lp_rate_limited( 'mypage_save' ) ) {
+        wp_send_json_error( array( 'message' => '送信回数が多すぎます。しばらくしてからお試しください' ), 400 );
+    }
+    $f = function ( $k, $len ) {
+        return isset( $_POST[ $k ] ) ? mb_substr( trim( sanitize_text_field( wp_unslash( $_POST[ $k ] ) ) ), 0, $len ) : '';
+    };
+    $last  = $f( 'name_last', 20 );
+    $first = $f( 'name_first', 20 );
+    $kl_in = $f( 'kana_last', 30 );
+    $kf_in = $f( 'kana_first', 30 );
+    $kl    = '' === $kl_in ? '' : zaito_direct_kana( $kl_in );
+    $kf    = '' === $kf_in ? '' : zaito_direct_kana( $kf_in );
+    $by    = (int) $f( 'birth_y', 4 );
+    $bm    = (int) $f( 'birth_m', 2 );
+    $bd    = (int) $f( 'birth_d', 2 );
+    $pref  = $f( 'pref', 10 );
+    $tel_in = $f( 'tel', 20 );
+    $tel   = '' === $tel_in ? '' : zaito_direct_normalize_tel( $tel_in );
+    $errors = array();
+    if ( ( '' === $last ) !== ( '' === $first ) ) {
+        $errors[] = '氏名は、姓と名の両方を入れてください';
+    }
+    if ( ( '' !== $kl_in && '' === $kl ) || ( '' !== $kf_in && '' === $kf ) ) {
+        $errors[] = 'ふりがなは、ひらがなで入れてください';
+    }
+    $birth = '';
+    if ( $by || $bm || $bd ) {
+        $birth = ( $by && $bm && $bd && checkdate( $bm, $bd, $by ) ) ? sprintf( '%04d-%02d-%02d', $by, $bm, $bd ) : '';
+        $age   = '' === $birth ? -1 : zaito_direct_age( $birth );
+        if ( '' === $birth || $age < 15 || $age > 100 ) {
+            $errors[] = '生年月日を確かめてください';
+        }
+    }
+    if ( '' !== $pref && ! in_array( $pref, zaito_direct_prefectures(), true ) ) {
+        $errors[] = 'お住まいの都道府県を選び直してください';
+    }
+    if ( '' !== $tel_in && '' === $tel ) {
+        $errors[] = '電話番号を正しく入れてください（例：090-1234-5678）';
+    }
+    if ( $errors ) {
+        wp_send_json_error( array( 'message' => implode( '。', $errors ) . '。' ), 400 );
+    }
+    foreach ( array( 'name_last' => $last, 'name_first' => $first, 'kana_last' => $kl, 'kana_first' => $kf, 'birthdate' => $birth, 'pref' => $pref, 'tel' => $tel ) as $k => $v ) {
+        '' === $v ? delete_post_meta( $id, $k ) : update_post_meta( $id, $k, $v );
+    }
+    if ( '' !== $last ) {
+        update_post_meta( $id, 'name', $last . ' ' . $first );
+    }
+    wp_send_json_success( array( 'apply' => zaito_my_apply_values( $id ) ) );
+}
+add_action( 'wp_ajax_zaito_my_save_apply', 'zaito_handle_my_save_apply' );
+add_action( 'wp_ajax_nopriv_zaito_my_save_apply', 'zaito_handle_my_save_apply' );
 
 /**
  * 希望条件の保存。マイページでは、選び直した内容でそのまま置き換える（外した選択肢も反映する）。
