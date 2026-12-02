@@ -220,9 +220,11 @@ function zaito_direct_admin_tab_jobs() {
         if ( 'returned' === $review ) {
             echo '<p>差し戻しの理由: ' . esc_html( get_post_meta( $p->ID, '_zaito_review_note', true ) ) . '</p>';
         }
+        echo '<p><a class="button" href="' . esc_url( home_url( '/company-jobs/?edit=' . $p->ID ) ) . '">内容を直す（運営として）</a>';
         if ( 'publish' === $p->post_status && ! get_post_meta( $p->ID, '_zaito_closed', true ) ) {
-            echo '<p><a href="' . esc_url( home_url( '/remote/' . zaito_direct_slug( $p->ID ) . '/' ) ) . '" target="_blank">公開ページを見る</a></p>';
+            echo '　<a href="' . esc_url( home_url( '/remote/' . zaito_direct_slug( $p->ID ) . '/' ) ) . '" target="_blank">公開ページを見る</a>';
         }
+        echo '</p>';
         if ( 'pending' === $review || 'publish' === $p->post_status ) {
             echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
             wp_nonce_field( 'zaito_direct_admin_job_' . $p->ID );

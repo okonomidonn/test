@@ -1,6 +1,6 @@
 name: Prod setup Sales Link Japan (本番に企業と求人を作り、録画面接をオンにする)
 
-# 2026-12-02 運営者の了承（「オンにしていったん作っていいよ」）。
+# 2026-12-02 運営者の了承（「オンにしていったん作っていいよ」）。個人事業主との返事を受けて、会社名を屋号の「Sales Link Japan」に直した。
 # 1. 本番のプライバシーポリシーが直った版（録画面接の段落）になるまで待つ。直っていなければ何もしない。
 # 2. 本番で録画面接をオンにする。
 # 3. Sales Link Japan の企業アカウント（承認済み）と、求人（審査待ち・非公開）を作る。何度動かしても1件のまま。
@@ -58,7 +58,7 @@ jobs:
           echo "録画面接: " . ( zaito_video_enabled() ? 'オン' : 'オフ' ) . "\n";
 
           $email   = 'mizuki.okita@saleslinkjapan.com';
-          $company = '合同会社Sales Link Japan';
+          $company = 'Sales Link Japan'; // 12/02 個人事業主として掲載してほしいとの返事（法人番号なし）。屋号で載せる。
           $u = get_user_by( 'email', $email );
           if ( $u ) {
               $uid = (int) $u->ID;

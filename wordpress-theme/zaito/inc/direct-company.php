@@ -210,10 +210,27 @@ function zaito_direct_owned_job( $job_id, $user_id ) {
     return $p;
 }
 
+/**
+ * 運営（管理者）が、企業の代わりに直接掲載の求人を直すとき、その求人の企業ユーザーを返す。それ以外は null。
+ * 企業と同じフォーム（/company-jobs/?edit={ID}）を使う。運営が保存しても、公開・審査の状態は変えない。
+ */
+function zaito_direct_admin_edit_owner( $job_id ) {
+    if ( ! $job_id || ! current_user_can( 'manage_options' ) ) {
+        return null;
+    }
+    $p = get_post( $job_id );
+    if ( ! $p || 'job_listing' !== $p->post_type || ! get_post_meta( $job_id, '_zaito_direct', true ) ) {
+        return null;
+    }
+    $owner = get_userdata( (int) get_post_meta( $job_id, '_company_user_id', true ) );
+    return $owner ? $owner : null;
+}
+
 function zaito_handle_direct_save_job() {
     check_admin_referer( 'zaito_direct_save_job' );
-    $user   = zaito_require_company();
-    $job_id = isset( $_POST['job_id'] ) ? (int) $_POST['job_id'] : 0;
+    $job_id      = isset( $_POST['job_id'] ) ? (int) $_POST['job_id'] : 0;
+    $admin_owner = zaito_direct_admin_edit_owner( $job_id );
+    $user        = $admin_owner ? $admin_owner : zaito_require_company();
     if ( $job_id && ! zaito_direct_owned_job( $job_id, $user->ID ) ) {
         wp_safe_redirect( home_url( '/company-jobs/' ) );
         exit;
@@ -316,6 +333,9 @@ function zaito_handle_direct_save_job() {
         'post_content' => $content,
         'post_status'  => 'draft', // 公開は運営の承認のとき（zaito_direct_admin_job_action）。
     );
+    if ( $admin_owner ) {
+        $postarr['post_status'] = get_post_status( $job_id ); // 運営が直したときは、公開の状態を変えない。
+    }
     if ( $job_id ) {
         $postarr['ID'] = $job_id;
         $job_id        = wp_update_post( $postarr );
@@ -357,6 +377,15 @@ function zaito_handle_direct_save_job() {
     // 動画で答える質問は、この機能を使うときだけ保存する（使わないときに、保存済みの質問を消さないため）。
     if ( zaito_video_enabled() ) {
         update_post_meta( $job_id, '_job_video_questions', $video_q );
+    }
+
+    if ( $admin_owner ) {
+        // 運営が直したときは、審査の状態を変えず、企業や運営へのメールも送らない。
+        if ( $errors ) {
+            zaito_store_form_errors_and_redirect( $errors, $back );
+        }
+        wp_safe_redirect( add_query_arg( 'saved', 'admin', $back ) );
+        exit;
     }
 
     if ( $errors ) {

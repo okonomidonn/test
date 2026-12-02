@@ -289,6 +289,80 @@ function zaito_staging_seed() {
 }
 
 /**
+ * Sales Link Japan の本番の求人と同じ中身の試験用の求人（録画面接5問）と、その企業を作る。トップの一番上に固定し、録画面接をオンにする。
+ * 本番の求人は .github/workflows/prod-slj-setup.yml で作った。中身を本番で直したら、ここも合わせる。
+ */
+function zaito_staging_slj_seed() {
+	$co  = get_user_by( 'login', 'stg-slj-company' );
+	$uid = $co ? (int) $co->ID : (int) wp_insert_user( array(
+		'user_login'   => 'stg-slj-company',
+		'user_email'   => 'stg-slj@example.invalid',
+		'user_pass'    => wp_generate_password( 32 ),
+		'display_name' => 'Sales Link Japan（試験用）',
+		'role'         => 'zaito_company',
+	) );
+	update_user_meta( $uid, 'company_name', 'Sales Link Japan' );
+	update_user_meta( $uid, 'first_name', '試験 担当' );
+	update_user_meta( $uid, 'zaito_company_status', 'approved' );
+	update_user_meta( $uid, 'zaito_email_verified', '1' );
+	update_option( 'zaito_video_enabled', '1' );
+
+	$q   = get_posts( array( 'post_type' => 'job_listing', 'post_status' => 'any', 'posts_per_page' => 1, 'fields' => 'ids', 'meta_key' => '_zaito_stg_slj', 'meta_value' => '1' ) );
+	$arr = array(
+		'post_type'    => 'job_listing',
+		'post_status'  => 'publish',
+		'post_author'  => $uid,
+		'post_title'   => '完全在宅の法人向け電話アポ取り（週2〜3日・未経験OK）',
+		'post_content' => "法人向けの営業支援を行うSales Link Japanで、電話のフォローを担当するお仕事です（2名募集）。\n\n"
+			. "■仕事内容\n・法人企業への電話でのアポイント取り（メールやフォームで案内済みの企業へのフォローの電話です。リストとトークスクリプトは用意されています）\n・通話結果の記録（エクセル・スプレッドシート）\n・アポイントが取れたら、予約リンクへのご案内まで\n・その日の結果を、日報メールで簡単に報告\n※商談や営業訪問は代表が担当します。飛び込み営業はありません。\n\n"
+			. "■報酬\n時給1,450円に加えて、有効なアポイント1件ごとに2,000円のボーナスがあります（実際に商談が開かれ、認定された時点で支払い）。四半期の目標を達成すると、10,000円のボーナスもあります（支給日に在籍している方が対象）。\n\n"
+			. "■働き方\n・完全在宅で、平日の週2〜3日・1日5時間ほど（担当により異なります）\n・研修も業務も、すべて在宅です。出社はありません。\n・通話はクラウド電話（Zoom）を使います。自分の電話番号を使うことはありません。\n・業務委託契約（試用期間3か月）\n\n"
+			. "■こんな方に\n・営業は未経験でも、意欲のある方。大学生も歓迎です（営業歴8年の代表のもとで、営業のスキルを身につけられます）\n・丁寧な言葉づかいができる方\n・基本的なPC入力ができる方\n・自宅など、静かな環境で通話ができる方\n\n"
+			. "■選考\n応募のあと、5つの質問に動画で答えていただきます（スマホで答えられます）。そのあと、オンラインで30分ほどの面談があります。",
+	);
+	if ( $q ) {
+		$arr['ID'] = $q[0];
+		wp_update_post( $arr );
+		$jid = (int) $q[0];
+	} else {
+		$jid = (int) wp_insert_post( $arr );
+	}
+	foreach ( array(
+		'_zaito_stg_slj'          => '1',
+		'_zaito_direct'           => '1',
+		'_company_user_id'        => $uid,
+		'_company_name'           => 'Sales Link Japan',
+		'_zaito_review'           => 'approved',
+		'_zaito_approved_at'      => current_time( 'mysql' ),
+		'_job_category'           => 'テレアポ・営業',
+		'_job_summary'            => 'メールやフォームで案内済みの法人企業に、フォローの電話をかけて商談のアポイントを取るお仕事です。リストとトークスクリプトは用意されています。完全在宅で、平日の週2〜3日・1日5時間ほど。営業未経験の大学生も歓迎です。',
+		'_job_employment_type'    => '業務委託',
+		'_job_salary_type'        => '時給',
+		'_job_salary'             => 1450,
+		'_job_salary_max'         => '',
+		'_job_hours'              => '平日の週2〜3日・1日5時間ほど',
+		'_job_target_text'        => '大学生歓迎・営業未経験OK',
+		'_job_tags'               => array( 'gakusei', 'mikeiken' ),
+		'_job_screening_question' => '',
+		'_job_auto_reply_message' => 'ご応募ありがとうございます。Sales Link Japanです。動画の回答を確認して、こちらからご連絡します。',
+		'_job_confirm_remote'     => '1',
+		'_job_confirm_fee'        => '1',
+		'_job_video_questions'    => array(
+			'簡単に自己紹介をお願いします。',
+			'電話対応や接客の経験があれば教えてください。経験がなくても大丈夫です。この仕事ができそうだと思うかも教えてください。',
+			'週に何日、1日に何時間ほど働けますか。',
+			'ご自宅に、静かに通話できる環境はありますか。',
+			'この仕事に応募した理由を、簡単に教えてください。',
+		),
+		'_zaito_top_until'        => gmdate( 'Y-m-d', current_time( 'timestamp' ) + 30 * DAY_IN_SECONDS ),
+	) as $k => $v ) {
+		update_post_meta( $jid, $k, $v );
+	}
+	delete_post_meta( $jid, '_zaito_closed' );
+	return array( 'company' => $uid, 'job' => $jid );
+}
+
+/**
  * GWCへの掲載案と同じ内容の試験用の求人（録画面接なし・本番と同じ応募の流れ）と、その企業を作る。トップの一番上に固定する。
  * 学生として新しく登録して応募するところから、自分で試すためのもの。何度呼んでも同じ1件を作り直す（応募は消さない）。
  */
@@ -449,6 +523,19 @@ function zaito_staging_panel() {
 			wp_safe_redirect( home_url( '/?zaito_stg_panel=1' ) );
 			exit;
 		}
+		if ( 'slj' === $do ) {
+			zaito_staging_slj_seed();
+			wp_safe_redirect( home_url( '/?zaito_stg_panel=1&slj=1' ) );
+			exit;
+		}
+		if ( 'slj_company' === $do ) {
+			$g = zaito_staging_slj_seed();
+			wp_clear_auth_cookie();
+			wp_set_current_user( $g['company'] );
+			wp_set_auth_cookie( $g['company'], false, true );
+			wp_safe_redirect( $open ? zaito_direct_chat_url( $open ) : home_url( '/company-applicants/' ) );
+			exit;
+		}
 		if ( 'gwc' === $do ) {
 			zaito_staging_gwc_seed();
 			wp_safe_redirect( home_url( '/?zaito_stg_panel=1&gwc=1' ) );
@@ -526,6 +613,24 @@ ol{padding-left:20px;margin:0}li{margin-bottom:8px}
 </div>
 
 <div class="c"><h2>いまの立場</h2><p style="margin:0"><?php echo esc_html( $who ? implode( '・', $who ) : 'ログインしていません' ); ?></p></div>
+
+<?php $zaito_slj = get_posts( array( 'post_type' => 'job_listing', 'post_status' => 'any', 'posts_per_page' => 1, 'fields' => 'ids', 'meta_key' => '_zaito_stg_slj', 'meta_value' => '1' ) ); ?>
+<?php if ( isset( $_GET['slj'] ) ) : ?><div class="ok">Sales Link Japan の試験用の求人を用意しました（本番と同じ中身・録画面接5問・トップの一番上に固定）。録画面接もオンにしました。</div><?php endif; ?>
+<div class="c"><h2>Sales Link Japan の求人で、録画面接つきの応募を試す</h2>
+<?php if ( $zaito_slj ) : ?>
+<p style="margin:0 0 8px">求人：<a href="<?php echo esc_url( home_url( '/remote/' . zaito_direct_slug( $zaito_slj[0] ) . '/' ) ); ?>">完全在宅の法人向け電話アポ取り（週2〜3日・未経験OK）</a>（動画で答える質問5問）</p>
+<ol>
+<li>求人を開いて「この求人に応募する」を押し、学生として登録・応募します（メールアドレスは何でもかまいません。試験環境のメールは、すべて info@ に届きます）。</li>
+<li>応募のあと、5つの質問に動画で答える画面に進みます。</li>
+<li>下の「Sales Link Japan（試験用）として見る」で、企業の画面から応募と動画の回答を見られます。</li>
+</ol>
+<p class="n">録画面接は、この求人を作ったときにオンにしています。上の「録画面接」でオフにすると、動画の質問は出ません。</p>
+<?php echo $btn( 'slj_company', 'Sales Link Japan（試験用）として見る（応募者の一覧へ）', true ); // エスケープ済み ?>
+<?php echo $btn( 'slj', '求人を作り直す' ); // エスケープ済み ?>
+<?php else : ?>
+<?php echo $btn( 'slj', 'Sales Link Japan の試験用の求人を作る', true ); // エスケープ済み ?>
+<?php endif; ?>
+</div>
 
 <?php $zaito_gwc = get_posts( array( 'post_type' => 'job_listing', 'post_status' => 'any', 'posts_per_page' => 1, 'fields' => 'ids', 'meta_key' => '_zaito_stg_gwc', 'meta_value' => '1' ) ); ?>
 <?php if ( isset( $_GET['gwc'] ) ) : ?><div class="ok">GWCの掲載案の試験用の求人を用意しました（トップの一番上に固定）。</div><?php endif; ?>

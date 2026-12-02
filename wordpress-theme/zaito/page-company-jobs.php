@@ -4,9 +4,14 @@
  * 保存は inc/direct-company.php の zaito_handle_direct_save_job。審査に出すと、運営が承認するまで公開されない。
  */
 require_once get_template_directory() . '/lp/biz-parts.php';
-$zaito_user = zaito_require_company();
-$zaito_edit = isset( $_GET['edit'] ) ? (int) $_GET['edit'] : 0;
-$zaito_new  = isset( $_GET['new'] );
+$zaito_edit  = isset( $_GET['edit'] ) ? (int) $_GET['edit'] : 0;
+// 運営（管理者）は、企業の代わりに求人を直せる（inc/direct-company.php の zaito_direct_admin_edit_owner）。
+$zaito_admin = zaito_direct_admin_edit_owner( $zaito_edit );
+if ( $zaito_admin ) {
+    nocache_headers();
+}
+$zaito_user = $zaito_admin ? $zaito_admin : zaito_require_company();
+$zaito_new  = ! $zaito_admin && isset( $_GET['new'] );
 if ( $zaito_edit && ! zaito_direct_owned_job( $zaito_edit, $zaito_user->ID ) ) {
     wp_safe_redirect( home_url( '/company-jobs/' ) );
     exit;
@@ -66,10 +71,16 @@ zaito_biz_head( $zaito_form ? '求人の作成・編集' : '求人' );
   <p class="crumb" style="margin:0 0 8px"><a href="<?php echo esc_url( home_url( '/company-jobs/' ) ); ?>">求人</a> ／ <?php echo $zaito_edit ? '編集' : '新しい求人'; ?></p>
   <div class="biz-title"><div><h1><?php echo $zaito_edit ? '求人を編集' : '求人を作成'; ?></h1></div><?php echo zaito_biz_status_pill( $zaito_state[0], $zaito_state[1] ); // エスケープ済み ?></div>
   <?php zaito_biz_errors(); ?>
-  <?php if ( isset( $_GET['saved'] ) ) : ?>
+  <?php if ( $zaito_admin ) : ?>
+    <div class="note n-info"><span class="ms" aria-hidden="true">admin_panel_settings</span><div><b>運営として編集しています（<?php echo esc_html( zaito_company_name( $zaito_user->ID ) ); ?>）</b><p>保存しても、公開・審査の状態は変わりません。企業へのメールも送りません。<a href="<?php echo esc_url( admin_url( 'admin.php?page=zaito-direct&tab=jobs' ) ); ?>">運営の画面に戻る</a><?php if ( 'publish' === get_post_status( $zaito_edit ) ) : ?>　／　<a href="<?php echo esc_url( home_url( '/remote/' . zaito_direct_slug( $zaito_edit ) . '/' ) ); ?>" target="_blank">公開ページを見る</a><?php endif; ?></p></div></div>
+    <?php if ( 'admin' === ( $_GET['saved'] ?? '' ) ) : ?>
+      <div class="note n-ok"><span class="ms" aria-hidden="true">check_circle</span><div><b>保存しました</b><p>公開中の求人なら、公開ページにもう反映されています。</p></div></div>
+    <?php endif; ?>
+  <?php elseif ( isset( $_GET['saved'] ) ) : ?>
     <div class="note n-ok"><span class="ms" aria-hidden="true">check_circle</span><div><b>下書きを保存しました</b><p>公開するには、いちばん下の「審査に出す」を押してください。</p></div></div>
   <?php endif; ?>
-  <?php if ( 'open' === $zaito_state[0] ) : ?>
+  <?php if ( $zaito_admin ) : ?>
+  <?php elseif ( 'open' === $zaito_state[0] ) : ?>
     <div class="note n-warn"><span class="ms" aria-hidden="true">info</span><div><b>掲載中の求人です</b><p>内容を直して保存すると、いったん非公開になります。もう一度「審査に出す」を押し、運営の確認が終わると再び公開されます。すでに届いている応募とメッセージは、そのまま続けられます。</p></div></div>
   <?php elseif ( 'returned' === $zaito_state[0] ) : ?>
     <div class="note n-warn"><span class="ms" aria-hidden="true">info</span><div><b>運営から差し戻しがありました</b><p><?php echo esc_html( get_post_meta( $zaito_edit, '_zaito_review_note', true ) ); ?></p></div></div>
@@ -151,8 +162,12 @@ zaito_biz_head( $zaito_form ? '求人の作成・編集' : '求人' );
     </div>
 
     <div class="form-acts">
+      <?php if ( $zaito_admin ) : ?>
+      <button type="submit" name="do" value="admin" class="btn btn-p btn-lg" formnovalidate>運営として保存する</button>
+      <?php else : ?>
       <button type="submit" name="do" value="submit" class="btn btn-p btn-lg">審査に出す</button>
       <button type="submit" name="do" value="draft" class="btn btn-g btn-lg" formnovalidate>下書き保存</button>
+      <?php endif; ?>
       <span class="sp"></span>
       <a href="<?php echo esc_url( home_url( '/company-jobs/' ) ); ?>">一覧に戻る</a>
     </div>
