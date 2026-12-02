@@ -737,9 +737,23 @@ add_action( 'wp_ajax_zaito_nl_start', 'zaito_nl_ajax_start' );
 
 function zaito_nl_ajax_batch() {
     zaito_nl_check();
+    $r = zaito_nl_run_batch();
+    if ( ! $r ) {
+        wp_send_json_error( array( 'message' => '送信中の配信がありません' ), 400 );
+    }
+    wp_send_json_success( $r );
+}
+add_action( 'wp_ajax_zaito_nl_batch', 'zaito_nl_ajax_batch' );
+
+/**
+ * 送信中の配信（zaito_nl_campaign）を、次の ZAITO_NL_BATCH 人分だけ送る。
+ * 管理画面（JavaScript）と、時間を決めて送るワークフロー（.github/workflows/prod-nl-send.yml）の両方から使う。
+ * 送信中の配信がなければ null。
+ */
+function zaito_nl_run_batch() {
     $c = get_option( 'zaito_nl_campaign' );
     if ( ! is_array( $c ) ) {
-        wp_send_json_error( array( 'message' => '送信中の配信がありません' ), 400 );
+        return null;
     }
     $total = count( $c['to'] );
     $end   = min( $total, $c['next'] + ZAITO_NL_BATCH );
@@ -803,6 +817,5 @@ function zaito_nl_ajax_batch() {
     } else {
         update_option( 'zaito_nl_campaign', $c, false );
     }
-    wp_send_json_success( array( 'next' => $end, 'total' => $total, 'sent' => $c['sent'], 'failed' => $c['failed'], 'skipped' => $c['skipped'], 'done' => $done ) );
+    return array( 'next' => $end, 'total' => $total, 'sent' => $c['sent'], 'failed' => $c['failed'], 'skipped' => $c['skipped'], 'done' => $done );
 }
-add_action( 'wp_ajax_zaito_nl_batch', 'zaito_nl_ajax_batch' );
