@@ -1,0 +1,49 @@
+name: Prod apps check (直接掲載の応募の数を見る・読むだけ)
+
+# 本番を読むだけ。直接掲載の求人ごとに、応募の数と状態（録画面接の途中・回答済み・企業の返信）を出す。
+# 応募した人の名前や連絡先はログに出さない（応募の番号と日時、状態だけ）。
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/prod-apps-check.yml"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Read applications on production
+        run: |
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=zaito-work.com/public_html eval-file -" <<'PHP'
+          <?php
+          $labels = zaito_direct_app_statuses();
+          $vlab   = array( '' => '録画面接なし', 'pending' => '録画面接の途中', 'done' => '録画面接に回答済み', 'deleted' => '動画は削除済み' );
+          $apps   = zaito_direct_applications( 'all' );
+          echo '直接掲載の応募（すべて）：' . count( $apps ) . "件\n";
+          $by = array();
+          foreach ( $apps as $a ) {
+              $by[ (int) get_post_meta( $a->ID, 'job_id', true ) ][] = $a;
+          }
+          foreach ( $by as $job_id => $list ) {
+              $p = get_post( $job_id );
+              echo "\n■ " . ( $p ? $p->post_title : '（消えた求人）' ) . '（' . zaito_company_name( (int) get_post_meta( $job_id, '_company_user_id', true ) ) . '）：' . count( $list ) . "件\n";
+              foreach ( $list as $a ) {
+                  $st = zaito_direct_app_status( $a->ID );
+                  $vs = zaito_video_status( $a->ID );
+                  echo '  応募' . $a->ID . '　' . get_the_date( 'n/j H:i', $a ) . '　' . $labels[ $st ] . '　' . $vlab[ $vs ] . ( 'pending' === $vs ? '（' . zaito_video_answered_count( $a->ID ) . '/' . count( zaito_video_questions( $a->ID ) ) . '問）' : '' ) . '　企業の最初の返信：' . ( get_post_meta( $a->ID, 'first_reply_at', true ) ? 'あり' : 'まだ' ) . "\n";
+              }
+          }
+          PHP
