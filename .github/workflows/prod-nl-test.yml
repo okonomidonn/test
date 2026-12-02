@@ -1,5 +1,5 @@
 name: Newsletter test (新着メールの試しの1通を info@ にだけ送る)
-
+# 2026-12-03 試し送信（ボタンつき）
 # TARGET のサーバー（staging か production）から、sales/newsletter/ の文面で、新着メールと同じ形の試しの1通を info@zaito-work.com にだけ送る。
 # 登録者には送らない。リンクは本番の求人ページ（計測の配信IDは test）。
 on:
