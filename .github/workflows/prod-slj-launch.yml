@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      MODE: check
+      MODE: send # 2026-12-02 運営者の「本番に反映して、送って」
       P: zaito-work.com/public_html
     steps:
       - name: Checkout
