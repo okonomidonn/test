@@ -24,6 +24,7 @@ jobs:
       S: zaito-work.com/public_html/staging.zaito-work.com
       BASE: https://staging.zaito-work.com
       SHOTS: shots
+      SAMPLE: generic
     steps:
       - name: Checkout
         uses: actions/checkout@v4

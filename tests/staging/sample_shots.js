@@ -12,6 +12,10 @@ const SHOTS = process.env.SHOTS || 'shots';
 const VIDEO = process.env.VIDEO === '1';
 const RUN = process.env.RUN_ID || String(Date.now()).slice(-8);
 const TAG = 's' + RUN;
+// SAMPLE=generic のときは、求人ページの「応募の流れ」に載せる画面を、見本の会社（株式会社見本）で撮る。
+const GENERIC = process.env.SAMPLE === 'generic';
+const CO_NAME = GENERIC ? '株式会社見本' : 'Sales Link Japan';
+const P = GENERIC ? 'flow' : 'slj';
 const results = [];
 fs.mkdirSync(SHOTS, { recursive: true });
 
@@ -88,13 +92,13 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
   const coEmail = `sample-co-${TAG}@example.invalid`;
   const coPass = 'Smp-' + Math.random().toString(36).slice(2) + '-Pw9';
   const stEmail = `sample-st-${TAG}@example.invalid`;
-  const jobTitle = '完全在宅の法人向け電話アポ取り（週2〜3日・未経験OK）';
+  const jobTitle = GENERIC ? '【見本】在宅のお問い合わせ対応（週2日から）' : '完全在宅の法人向け電話アポ取り（週2〜3日・未経験OK）';
   let jobId = 0, appId = 0;
   try {
     await go(cp, '/company-register/');
     const f = cp.locator('form[action*="admin-post.php"]').first();
-    await f.locator('[name=company_name]').fill('Sales Link Japan');
-    await f.locator('[name=company_url]').fill('https://saleslinkjapan.com/');
+    await f.locator('[name=company_name]').fill(CO_NAME);
+    await f.locator('[name=company_url]').fill(GENERIC ? 'https://example.com/' : 'https://saleslinkjapan.com/');
     await f.locator('[name=contact_person]').fill('ご担当者');
     await f.locator('[name=phone]').fill('03-0000-0000');
     await f.locator('[name=email]').fill(coEmail);
@@ -110,20 +114,20 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
     await go(cp, '/company-jobs/?new=1');
     const jf = cp.locator('form:has([name=title])').first();
     await jf.locator('[name=title]').fill(jobTitle);
-    await jf.locator('[name=summary]').fill('メールやフォームで案内済みの法人企業に、フォローの電話をかけて商談のアポイントを取るお仕事です。リストとトークスクリプトは用意されています。完全在宅で、平日の週2〜3日・1日5時間ほど。営業未経験の大学生も歓迎です。');
-    await jf.locator('[name=content]').fill('法人向けの営業支援を行うSales Link Japanで、電話のフォローを担当するお仕事です（2名募集）。\n\n■仕事内容\n・法人企業への電話でのアポイント取り（メールやフォームで案内済みの企業へのフォローの電話です。リストとトークスクリプトは用意されています）\n・通話結果の記録（エクセル・スプレッドシート）\n・アポイントが取れたら、予約リンクへのご案内まで\n・その日の結果を、日報メールで簡単に報告\n※商談や営業訪問は代表が担当します。飛び込み営業はありません。\n\n■報酬\n時給1,450円に加えて、有効なアポイント1件ごとに2,000円のボーナスがあります（実際に商談が開かれ、認定された時点で支払い）。四半期の目標を達成すると、10,000円のボーナスもあります（支給日に在籍している方が対象）。\n\n■働き方\n・完全在宅で、平日の週2〜3日・1日5時間ほど（担当により異なります）\n・通話はクラウド電話（Zoom）を使います。自分の電話番号を使うことはありません。\n・業務委託契約（試用期間3か月）\n\n■こんな方に\n・営業は未経験でも、意欲のある方。大学生も歓迎です（営業歴8年の代表のもとで、営業のスキルを身につけられます）\n・丁寧な言葉づかいができる方\n・基本的なPC入力ができる方\n・自宅など、静かな環境で通話ができる方\n\n■選考\nオンラインで30分ほどの面談があります。');
-    await jf.locator('label', { hasText: 'テレアポ・営業' }).first().click();
+    await jf.locator('[name=summary]').fill(GENERIC ? 'メールやチャットで届くお問い合わせに、マニュアルを見ながら返信するお仕事です。完全在宅で、週2日・1日3時間から。' : 'メールやフォームで案内済みの法人企業に、フォローの電話をかけて商談のアポイントを取るお仕事です。リストとトークスクリプトは用意されています。完全在宅で、平日の週2〜3日・1日5時間ほど。営業未経験の大学生も歓迎です。');
+    await jf.locator('[name=content]').fill(GENERIC ? '見本の求人です。\n\n■仕事内容\nメールやチャットで届くお問い合わせへの返信\n\n■働き方\n完全在宅、週2日・1日3時間から' : '法人向けの営業支援を行うSales Link Japanで、電話のフォローを担当するお仕事です（2名募集）。\n\n■仕事内容\n・法人企業への電話でのアポイント取り（メールやフォームで案内済みの企業へのフォローの電話です。リストとトークスクリプトは用意されています）\n・通話結果の記録（エクセル・スプレッドシート）\n・アポイントが取れたら、予約リンクへのご案内まで\n・その日の結果を、日報メールで簡単に報告\n※商談や営業訪問は代表が担当します。飛び込み営業はありません。\n\n■報酬\n時給1,450円に加えて、有効なアポイント1件ごとに2,000円のボーナスがあります（実際に商談が開かれ、認定された時点で支払い）。四半期の目標を達成すると、10,000円のボーナスもあります（支給日に在籍している方が対象）。\n\n■働き方\n・完全在宅で、平日の週2〜3日・1日5時間ほど（担当により異なります）\n・通話はクラウド電話（Zoom）を使います。自分の電話番号を使うことはありません。\n・業務委託契約（試用期間3か月）\n\n■こんな方に\n・営業は未経験でも、意欲のある方。大学生も歓迎です（営業歴8年の代表のもとで、営業のスキルを身につけられます）\n・丁寧な言葉づかいができる方\n・基本的なPC入力ができる方\n・自宅など、静かな環境で通話ができる方\n\n■選考\nオンラインで30分ほどの面談があります。');
+    await jf.locator('label', { hasText: GENERIC ? 'カスタマーサポート' : 'テレアポ・営業' }).first().click();
     await jf.locator('label', { hasText: '業務委託' }).first().click();
     await jf.locator('[name=pay_type]').selectOption({ label: '時給' }).catch(() => {});
     await jf.locator('[name=pay_min]').fill('1450');
-    await jf.locator('[name=hours]').fill('平日の週2〜3日・1日5時間ほど');
-    await jf.locator('[name=target]').fill('大学生歓迎・営業未経験OK');
+    await jf.locator('[name=hours]').fill(GENERIC ? '週2日・1日3時間から' : '平日の週2〜3日・1日5時間ほど');
+    await jf.locator('[name=target]').fill(GENERIC ? '大学生歓迎・未経験OK' : '大学生歓迎・営業未経験OK');
     await jf.locator('label', { hasText: '学生OK' }).first().click();
     await jf.locator('label', { hasText: '未経験OK' }).first().click();
-    await jf.locator('[name=question]').fill('週に何日くらい働けそうですか？');
-    await jf.locator('[name=auto_reply]').fill('ご応募ありがとうございます。Sales Link Japanです。内容を確認して、こちらからご連絡します。');
+    if (!GENERIC) await jf.locator('[name=question]').fill('週に何日くらい働けそうですか？');
+    await jf.locator('[name=auto_reply]').fill(`ご応募ありがとうございます。${CO_NAME}です。内容を確認して、こちらからご連絡します。`);
     const vq = jf.locator('[name^=video_q], [name="video_questions[]"]');
-    const qs = ['自己紹介をしてください。', 'これまでに、人と話す仕事やアルバイトをした経験があれば教えてください。', 'この仕事で身につけたいことを教えてください。'];
+    const qs = GENERIC ? ['自己紹介をお願いします（氏名・学校名・学年など）。', '週に何日、1日に何時間ほど働けるか教えてください（例：週3日・1日5時間）。', 'この仕事に応募した理由を教えてください。'] : ['自己紹介をしてください。', 'これまでに、人と話す仕事やアルバイトをした経験があれば教えてください。', 'この仕事で身につけたいことを教えてください。'];
     for (let k = 0; k < Math.min(await vq.count(), qs.length); k++) await vq.nth(k).fill(qs[k]);
     await jf.locator('[name=confirm_remote]').check({ force: true });
     await jf.locator('[name=confirm_fee]').check({ force: true });
@@ -139,9 +143,9 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
 
     // 1. 求人のページ（PC と スマホ）
     await go(vp, `/remote/${slug}/`);
-    await shot(vp, 'slj_1_job_pc');
+    await shot(vp, P + '_1_job_pc');
     await go(sp, `/remote/${slug}/`);
-    await shot(sp, 'slj_1_job_sp');
+    await shot(sp, P + '_1_job_sp');
 
     // 2. 学生の登録と応募
     await sp.locator('a,button', { hasText: 'この求人に応募する' }).filter({ visible: true }).first().click();
@@ -151,9 +155,12 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
     await rf.locator('[name=name_first]').fill('美咲');
     await rf.locator('[name=school]').fill('〇〇大学');
     await rf.locator('[name=email]').fill(stEmail);
+    await shot(sp, P + '_2_signup', false);
     await rf.locator('button').filter({ hasText: '登録して' }).click();
-    await sp.locator('#zprofile').waitFor({ state: 'visible', timeout: 20000 });
+    // 直接掲載の求人は、登録したらそのまま応募フォームへ進む。
+    await Promise.race([sp.waitForURL(/\/apply\//, { timeout: 20000 }), sp.locator('#zprofile').waitFor({ state: 'visible', timeout: 20000 })]);
     for (let k = 0; k < 8; k++) {
+      if (/\/apply\//.test(sp.url())) break;
       const save = sp.locator('#zprofile button', { hasText: '保存して応募ページへ進む' });
       if (await save.isVisible()) { await Promise.all([sp.waitForLoadState('domcontentloaded'), save.click()]); await sp.waitForTimeout(1500); break; }
       const opt = sp.locator('#zprofile label:visible').first();
@@ -178,9 +185,11 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
     await pf.locator('[name=pref]').selectOption('福岡県');
     await pf.locator('[name=tel1]').click();
     await sp.keyboard.type('09000000000');
-    await pf.locator('[name=message]').fill('はじめまして。人と話すことが好きで、在宅で営業の経験を積みたいと思い応募しました。どうぞよろしくお願いいたします。');
+    await pf.locator('[name=message]').fill(GENERIC ? 'はじめまして。授業のない日に、家で続けられる仕事を探して応募しました。どうぞよろしくお願いいたします。' : 'はじめまして。人と話すことが好きで、在宅で営業の経験を積みたいと思い応募しました。どうぞよろしくお願いいたします。');
     if (await pf.locator('[name=answer]').count()) await pf.locator('[name=answer]').fill('週3日ほど働けます。');
-    await shot(sp, 'slj_2_apply_sp');
+    await shot(sp, P + '_2_apply_sp');
+    await sp.evaluate(() => window.scrollTo(0, 0));
+    await shot(sp, P + '_3_apply_top', false);
     await submit(sp, pf);
     appId = Number(php(`$p = get_posts( array( 'post_type' => 'zaito_application', 'post_status' => 'any', 'fields' => 'ids', 'posts_per_page' => 1, 'meta_query' => array( array( 'key' => 'job_id', 'value' => ${jobId} ), array( 'key' => 'interest_id', 'value' => ${stId} ) ) ) ); echo $p ? $p[0] : 0;`));
     if (!appId) throw new Error('応募ができなかった ' + await errorsOn(sp));
@@ -193,15 +202,15 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
       await sp.locator('#toFirst').waitFor({ state: 'visible', timeout: 20000 });
       await sp.locator('#blurBg').check().catch(() => {});
       await sp.waitForTimeout(4000);
-      await shot(sp, 'slj_3_camera_check', false);
+      await shot(sp, P + '_4_camera_check', false);
       await sp.locator('#toFirst').click();
       for (let q = 0; q < 8; q++) {
         await Promise.race([sp.locator('#recNow').waitFor({ state: 'visible', timeout: 30000 }), sp.locator('#s-done').waitFor({ state: 'visible', timeout: 30000 })]).catch(() => {});
         if (await sp.locator('#s-done').isVisible()) break;
-        if (q === 1) await shot(sp, 'slj_3_question', false);
+        if (q === 1) await shot(sp, P + '_4_question', false);
         await sp.locator('#recNow').click();
         await sp.waitForTimeout(2500);
-        if (q === 1) await shot(sp, 'slj_3_recording', false);
+        if (q === 1) await shot(sp, P + '_4_recording', false);
         await sp.waitForTimeout(1500);
         await sp.locator('#stopRec').click();
         await sp.locator('#nextQ').waitFor({ state: 'visible', timeout: 20000 });
@@ -209,28 +218,28 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
         await sp.waitForTimeout(1500);
       }
       await sp.locator('#s-done').waitFor({ state: 'visible', timeout: 60000 }).catch(() => {});
-      await shot(sp, 'slj_3_done', false);
+      await shot(sp, P + '_4_done', false);
       ok('録画面接', php(`echo get_post_meta( ${appId}, 'video_status', true );`));
     } else ng('録画面接', '録画の画面に進まなかった ' + sp.url());
 
     // 4. 企業の画面（応募者の一覧・メッセージと動画の回答）
     await go(cp, '/company-applicants/');
-    await shot(cp, 'slj_4_applicants');
+    await shot(cp, P + '_6_applicants');
     await go(cp, `/chat/?c=${appId}`);
     await cp.locator('#ztext').fill('佐藤さん、ご応募ありがとうございます。動画の回答も拝見しました。一度オンラインでお話しできればと思いますが、今週でご都合のよい日時はありますか？');
     await cp.locator('button[aria-label="送信"]').click();
     await cp.waitForTimeout(2500);
     await go(cp, `/chat/?c=${appId}`);
-    await shot(cp, 'slj_5_company_chat');
+    await shot(cp, P + '_6_company_chat');
     // 5. 学生の画面（メッセージ）
     await go(sp, `/chat/?c=${appId}`);
     await sp.locator('#ztext').fill('ご連絡ありがとうございます。木曜日の15時以降でしたら、いつでも大丈夫です。').catch(() => {});
     await sp.locator('button[aria-label="送信"]').click().catch(() => {});
     await sp.waitForTimeout(2500);
     await go(sp, `/chat/?c=${appId}`);
-    await shot(sp, 'slj_6_student_chat', false);
+    await shot(sp, P + '_5_student_chat', false);
     await go(cp, `/chat/?c=${appId}`);
-    await shot(cp, 'slj_5_company_chat_2');
+    await shot(cp, P + '_6_company_chat_2');
     fs.writeFileSync(`${SHOTS}/${TAG}_state.json`, JSON.stringify({ coEmail, coId, jobId, stEmail }));
   } catch (e) {
     ng('中断', e.message.split('\n')[0]);
