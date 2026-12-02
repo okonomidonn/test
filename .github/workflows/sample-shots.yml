@@ -55,6 +55,8 @@ jobs:
           npm init -y >/dev/null
           npm install --no-audit --no-fund playwright@1.48.2
           npx playwright install --with-deps chromium
+          # サイトが指定している日本語の書体（Noto Sans CJK JP）を入れる。ないと、かっこなどが別の書体になって崩れて見える。
+          sudo apt-get install -y -qq fonts-noto-cjk >/dev/null
           # カメラの代わりの映像（落ち着いた色の壁）。緑の試験映像を見せないため。
           python3 - "$GITHUB_WORKSPACE/cam.y4m" <<'PY'
           import sys
