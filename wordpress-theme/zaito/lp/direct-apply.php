@@ -22,10 +22,8 @@ $zaito_member = zaito_remote_member_id();
 // 登録済みのアドレスで登録し直した人など、zaito_my がないブラウザは、これまでどおり登録したアドレスに届くリンクで本人を確かめる。
 $zaito_detail = zaito_remote_url( $zaito_j['slug'] );
 
-if ( ! $zaito_me && ! $zaito_member ) {
-    wp_safe_redirect( $zaito_detail . '#apply' );
-    exit;
-}
+// まだ登録していない人（$zaito_new）にも、そのまま応募フォームを出す。送ると、登録と応募が一度に済む。
+$zaito_new = ! $zaito_me && ! $zaito_member;
 if ( $zaito_me ) {
     $zaito_done = zaito_direct_find_application( $zaito_me, $zaito_j['post_id'] );
     if ( $zaito_done ) {
@@ -36,27 +34,13 @@ if ( $zaito_me ) {
 
 // 本人確認のリンクを送る（このページに戻ってこられるよう、マイページを経由してここへ）。
 $zaito_sent = false;
-if ( ! $zaito_me && isset( $_POST['send_link'] ) && isset( $_POST['_wpnonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'zaito_apply_link' ) ) {
-    $zaito_key = 'zaito_apply_link_' . $zaito_member;
-    if ( ! get_transient( $zaito_key ) && ! zaito_lp_rate_limited( 'apply_link', 5 ) ) {
-        set_transient( $zaito_key, 1, MINUTE_IN_SECONDS );
-        zaito_mail_button(
-            (string) get_post_meta( $zaito_member, 'email', true ),
-            '【zaito】応募フォームを開くリンク',
-            '応募フォームを開く',
-            '下のボタンを押すと、「' . $zaito_j['title'] . '」（' . $zaito_j['company'] . '）の応募フォームが開きます。',
-            '応募フォームを開く',
-            add_query_arg( 'next', rawurlencode( wp_make_link_relative( $zaito_j['url'] ) ), zaito_my_login_url( $zaito_member ) ),
-            'ボタンは24時間有効です。',
-            'お心当たりがない場合は、このメールを破棄してください。',
-            zaito_direct_from()
-        );
-    }
+if ( ! $zaito_me && $zaito_member && isset( $_POST['send_link'] ) && isset( $_POST['_wpnonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'zaito_apply_link' ) ) {
+    zaito_direct_send_apply_link( $zaito_member, $zaito_j );
     $zaito_sent = true;
 }
 
 $zaito_opts  = zaito_remote_profile_options();
-$zaito_draft = $zaito_me ? get_transient( 'zaito_apply_draft_' . $zaito_me ) : false;
+$zaito_draft = ( $zaito_me || $zaito_new ) ? get_transient( zaito_direct_draft_key( $zaito_me ) ) : false;
 $zaito_meta   = function ( $k ) use ( $zaito_me ) {
     return $zaito_me ? (string) get_post_meta( $zaito_me, $k, true ) : '';
 };
@@ -76,6 +60,7 @@ $zaito_v      = array(
     'tel'        => $zaito_meta( 'tel' ),
     'message'    => '',
     'answer'     => '',
+    'email'      => '',
 );
 // 姓と名を分けて聞く前に登録した人は、名前を最初の空白で姓と名に分けて入れておく。
 if ( '' === $zaito_v['name_last'] && '' !== $zaito_meta( 'name' ) ) {
@@ -96,7 +81,7 @@ zaito_biz_head( '応募する：' . $zaito_j['title'] );
   <h1><?php echo esc_html( $zaito_j['title'] ); ?></h1>
   <p class="co"><?php echo esc_html( $zaito_j['company'] ); ?>　／　<?php echo esc_html( $zaito_j['pay'] ); ?></p>
 
-<?php if ( ! $zaito_me ) : ?>
+<?php if ( ! $zaito_me && ! $zaito_new ) : ?>
   <?php if ( $zaito_sent ) : ?>
     <div class="note n-ok"><span class="ms" aria-hidden="true">mark_email_read</span><div><b>メールを送りました</b><p>登録したメールアドレスに届いたリンクを押すと、応募フォームが開きます。届かないときは迷惑メールのフォルダも見てください。</p></div></div>
   <?php else : ?>
@@ -114,6 +99,10 @@ zaito_biz_head( '応募する：' . $zaito_j['title'] );
     <div class="fcard">
       <h2>応募者情報</h2>
       <p>入力した内容は、応募先の企業に送られます。電話番号は、企業が面接の日程などを連絡するときに使います。メールアドレスは企業には送られません。</p>
+      <?php if ( $zaito_new ) : ?>
+      <div class="fld"><label for="zemail">メールアドレス<span class="req">必須</span></label><input type="email" id="zemail" name="email" maxlength="120" autocomplete="email" inputmode="email" required value="<?php echo esc_attr( $zaito_v['email'] ); ?>" placeholder="example@gmail.com"><p class="hint">はじめての方は、この応募でzaitoにも無料で登録されます。企業からの連絡が届いたときに、このアドレスにお知らせします。すでに登録している方は、<a href="<?php echo esc_url( zaito_mypage_url() ); ?>">マイページからログイン</a>してください。</p></div>
+      <div class="hp" aria-hidden="true" style="position:absolute;left:-9999px"><label>Webサイト<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+      <?php endif; ?>
       <fieldset class="fld"><legend>氏名<span class="req">必須</span></legend><div class="pair">
         <input type="text" name="name_last" maxlength="20" autocomplete="family-name" aria-label="姓" value="<?php echo esc_attr( $zaito_v['name_last'] ); ?>" required placeholder="姓（例：山田）">
         <input type="text" name="name_first" maxlength="20" autocomplete="given-name" aria-label="名" value="<?php echo esc_attr( $zaito_v['name_first'] ); ?>" required placeholder="名（例：花子）">
@@ -182,7 +171,7 @@ zaito_biz_head( '応募する：' . $zaito_j['title'] );
     <?php if ( ! empty( $zaito_j['video_q'] ) ) : ?>
       <div class="fcard">
         <h2>応募のあとに、動画で質問に答えます</h2>
-        <p>「応募に進む」を押すと、<?php echo esc_html( $zaito_j['company'] ); ?>からの質問<?php echo count( $zaito_j['video_q'] ); ?>問に、この画面の続きで動画で答えます（1問60秒まで・全部で約<?php echo (int) max( 3, ceil( count( $zaito_j['video_q'] ) * 1.5 ) + 1 ); ?>分）。質問は、録画の直前に1問ずつ出ます。</p>
+        <p>「応募に進む」を押すと、<?php echo esc_html( $zaito_j['company'] ); ?>からの質問<?php echo count( $zaito_j['video_q'] ); ?>問に、この画面の続きで動画で答えます（答える時間は1問<?php echo esc_html( zaito_video_seconds_label( $zaito_j['post_id'] ) ); ?>・全部で約<?php echo (int) zaito_video_total_minutes( $zaito_j['post_id'] ); ?>分）。質問は、録画の直前に1問ずつ出ます。最初に練習の質問があり、撮り直しも1問につき1回できます。</p>
         <p>カメラとマイクを使います。iPhoneはSafari、AndroidはChromeで開いてください。動画は応募先の企業とzaitoの運営だけが見られ、応募から30日で自動で消えます。動画を送り終えるまで、応募は企業に届きません。</p>
       </div>
     <?php endif; ?>

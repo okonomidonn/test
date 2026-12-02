@@ -397,6 +397,36 @@ function zaito_direct_applicant_line( $app_id ) {
 /**
  * 応募を受け付ける（lp/direct-apply.php のフォーム）。本人確認済み（zaito_my）の登録だけが応募できる。
  */
+/** 応募フォームの入力を一時的に残すキー。まだ登録していない人は、IPとブラウザで分ける。 */
+function zaito_direct_draft_key( $me ) {
+    if ( $me ) {
+        return 'zaito_apply_draft_' . (int) $me;
+    }
+    $ip = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '';
+    $ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? (string) $_SERVER['HTTP_USER_AGENT'] : '';
+    return 'zaito_apply_draft_anon_' . md5( $ip . '|' . $ua );
+}
+
+/** 登録済みのアドレスに、応募フォームを開くリンクを送る（本人だけが開けるように）。1分に1回まで。 */
+function zaito_direct_send_apply_link( $member, $job ) {
+    $key = 'zaito_apply_link_' . (int) $member;
+    if ( get_transient( $key ) || zaito_lp_rate_limited( 'apply_link', 5 ) ) {
+        return;
+    }
+    set_transient( $key, 1, MINUTE_IN_SECONDS );
+    zaito_mail_button(
+        (string) get_post_meta( $member, 'email', true ),
+        '【zaito】応募フォームを開くリンク',
+        '応募フォームを開く',
+        '下のボタンを押すと、「' . $job['title'] . '」（' . $job['company'] . '）の応募フォームが開きます。',
+        '応募フォームを開く',
+        add_query_arg( 'next', rawurlencode( wp_make_link_relative( $job['url'] ) ), zaito_my_login_url( $member ) ),
+        'ボタンは24時間有効です。',
+        'お心当たりがない場合は、このメールを破棄してください。',
+        zaito_direct_from()
+    );
+}
+
 function zaito_handle_direct_apply() {
     $job_id = isset( $_POST['job_id'] ) ? (int) $_POST['job_id'] : 0;
     $back   = home_url( '/remote/' . zaito_direct_slug( $job_id ) . '/apply/' );
@@ -404,16 +434,26 @@ function zaito_handle_direct_apply() {
         zaito_store_form_errors_and_redirect( array( '時間がたったため送信できませんでした。もう一度送ってください。' ), $back );
     }
     $me = zaito_my_id();
+    // まだ登録していない人は、この応募フォームで登録もする（直接掲載の求人だけ。2026-12-02 運営の判断）。
+    // 登録はあるが、このブラウザで本人と確かめられない人（zaito_member だけある）は、メールのリンクから開いてもらう。
+    $new_email = '';
     if ( ! $me ) {
-        wp_safe_redirect( $back );
-        exit;
+        if ( zaito_remote_member_id() ) {
+            wp_safe_redirect( $back );
+            exit;
+        }
+        if ( ! empty( $_POST['website'] ) ) { // ボット向けの見えない欄
+            wp_safe_redirect( $back );
+            exit;
+        }
+        $new_email = isset( $_POST['email'] ) ? strtolower( trim( sanitize_email( wp_unslash( $_POST['email'] ) ) ) ) : '';
     }
     $job = zaito_remote_job( zaito_direct_slug( $job_id ) );
     if ( ! $job || empty( $job['direct'] ) ) {
         wp_safe_redirect( home_url( '/' ) );
         exit;
     }
-    $existing = zaito_direct_find_application( $me, $job_id );
+    $existing = $me ? zaito_direct_find_application( $me, $job_id ) : 0;
     if ( $existing ) {
         wp_safe_redirect( zaito_direct_chat_url( $existing ) );
         exit;
@@ -483,6 +523,19 @@ function zaito_handle_direct_apply() {
     if ( $job['question'] && '' === trim( $answer ) ) {
         $errors[] = '企業からの質問に答えてください';
     }
+    if ( ! $me ) {
+        if ( ! $new_email || ! is_email( $new_email ) ) {
+            $errors[] = 'メールアドレスを正しく入力してください';
+        } else {
+            $known = get_posts( array( 'post_type' => 'zaito_interest', 'post_status' => 'any', 'posts_per_page' => 1, 'fields' => 'ids', 'meta_query' => array( array( 'key' => 'email', 'value' => $new_email ) ) ) );
+            if ( $known ) {
+                // 他人のアドレスで応募できないよう、登録済みのアドレスには、本人だけが開けるリンクを送る。
+                zaito_direct_send_apply_link( (int) $known[0], $job );
+                $errors[] = 'このメールアドレスは、すでにzaitoに登録されています。登録したアドレスに「応募フォームを開くリンク」を送りましたので、メールのボタンから応募してください。';
+            }
+        }
+    }
+    $email = $new_email;
     if ( $errors ) {
         $tel        = $tel_in;
         $kana_last  = $kana_l_in;
@@ -490,8 +543,28 @@ function zaito_handle_direct_apply() {
         $birth_y    = $birth_y ? (string) $birth_y : '';
         $birth_m    = $birth_m ? (string) $birth_m : '';
         $birth_d    = $birth_d ? (string) $birth_d : '';
-        set_transient( 'zaito_apply_draft_' . $me, compact( 'name_last', 'name_first', 'kana_last', 'kana_first', 'role', 'grade', 'school', 'message', 'answer', 'birth_y', 'birth_m', 'birth_d', 'pref', 'tel' ), 10 * MINUTE_IN_SECONDS );
+        set_transient( zaito_direct_draft_key( $me ), compact( 'name_last', 'name_first', 'kana_last', 'kana_first', 'role', 'grade', 'school', 'message', 'answer', 'birth_y', 'birth_m', 'birth_d', 'pref', 'tel', 'email' ), 10 * MINUTE_IN_SECONDS );
         zaito_store_form_errors_and_redirect( $errors, $back );
+    }
+
+    // はじめての人は、ここでzaitoに登録する（求人詳細の登録フォームと同じ扱い。確認メールも送るが、押さなくても応募は進む）。
+    if ( ! $me ) {
+        $draft_key = zaito_direct_draft_key( 0 );
+        $result    = zaito_lp_find_or_create_interest( $new_email, 'remote' );
+        if ( ! $result || ! $result[1] ) {
+            zaito_store_form_errors_and_redirect( array( '登録できませんでした。時間をおいてもう一度お試しください。' ), $back );
+        }
+        $me = (int) $result[0];
+        update_post_meta( $me, 'last_name', $name_last );
+        update_post_meta( $me, 'first_name', $name_first );
+        if ( '学生ではない' === $role ) {
+            update_post_meta( $me, 'not_student', '1' );
+        }
+        update_post_meta( $me, 'signup_via', 'direct_apply' );
+        zaito_lp_send_waitlist_thanks( $new_email, 'remote', $me );
+        zaito_remote_set_member_cookie( $me );
+        do_action( 'zaito_remote_registered', $me, true ); // このブラウザを本人とみなす（inc/mypage.php）
+        delete_transient( $draft_key );
     }
 
     // 次の応募で入力を省けるよう、登録にも残す。
@@ -540,7 +613,7 @@ function zaito_handle_direct_apply() {
     ) as $k => $v ) {
         update_post_meta( $app_id, $k, $v );
     }
-    delete_transient( 'zaito_apply_draft_' . $me );
+    delete_transient( zaito_direct_draft_key( $me ) );
 
     // 応募の内容を、やりとりの最初のメッセージとして残す。
     // 学生のメッセージ（任意）と、企業からの質問への答えを、やりとりの最初に残す。どちらもなければ何も残さない。

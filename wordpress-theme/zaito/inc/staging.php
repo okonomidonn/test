@@ -629,8 +629,8 @@ ol{padding-left:20px;margin:0}li{margin-bottom:8px}
 
 <div class="c"><h2>録画面接（試験環境だけの切り替え）</h2>
 <p style="margin:0 0 8px">いまは<b><?php echo zaito_video_enabled() ? 'オン' : 'オフ（本番と同じ）'; ?></b>です。</p>
-<?php echo zaito_video_enabled() ? $btn( 'video_off', 'オフにする（本番と同じにする）', true ) : $btn( 'video_on', 'オンにする（録画面接を試す）' ); // エスケープ済み ?>
-<p class="n" style="margin:8px 0 0">下の「テスト用のデータ」の求人（オンライン塾講師）は録画面接の求人です。試すときはオンにしてください。自動テストが走ると、終わったあとオフに戻ります。</p>
+<?php echo zaito_video_enabled() ? $btn( 'video_off', 'オフにする（録画面接なしを試す）' ) : $btn( 'video_on', 'オンにする（本番と同じにする）', true ); // エスケープ済み ?>
+<p class="n" style="margin:8px 0 0">下の「テスト用のデータ」の求人（オンライン塾講師）は録画面接の求人です。試すときはオンにしてください。本番は録画面接オンです。自動テストが走ると、終わったあとオンに戻ります。</p>
 </div>
 
 <div class="c"><h2>いまの立場</h2><p style="margin:0"><?php echo esc_html( $who ? implode( '・', $who ) : 'ログインしていません' ); ?></p></div>

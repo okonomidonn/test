@@ -77,7 +77,7 @@ jobs:
           npm install --no-audit --no-fund playwright@1.48.2
           npx playwright install --with-deps chromium
 
-      - name: Flow without video (本番と同じ設定)
+      - name: Flow without video (録画面接なし)
         id: plain
         continue-on-error: true
         run: |
@@ -102,7 +102,7 @@ jobs:
         run: |
           $HELPER <<'PHP'
           <?php
-          update_option( 'zaito_video_enabled', 0 );
+          update_option( 'zaito_video_enabled', 1 ); // 本番は録画面接オン（2026-12-02〜）なので、試験環境もオンに戻す。
           $n = array( 'users' => 0, 'posts' => 0 );
           $users = get_users( array( 'search' => 'e2e-co-*', 'search_columns' => array( 'user_email' ) ) );
           foreach ( $users as $u ) {

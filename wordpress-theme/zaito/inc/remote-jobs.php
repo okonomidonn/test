@@ -2403,6 +2403,11 @@ function zaito_remote_go( $job ) {
         $member = zaito_my_id();
         zaito_remote_set_member_cookie( $member );
     }
+    if ( ! $member && ! empty( $job['direct'] ) && empty( $job['closed'] ) ) {
+        // 直接掲載の求人は、登録していなくても応募フォームへ（フォームで登録も一緒にする。lp/direct-apply.php）。
+        wp_safe_redirect( $job['url'], 302 );
+        return;
+    }
     if ( ! $member ) {
         // 目印のCookie（zaito_m）だけが残っていると、ページのJSが「登録済み」と思って登録フォームを出さず、
         // ここで求人ページに戻されるのをくり返してしまう（登録が消されたブラウザなど）。目印も消して、登録フォームを出させる。

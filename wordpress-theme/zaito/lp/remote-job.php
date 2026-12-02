@@ -156,20 +156,30 @@ zaito_remote_head( $zaito_title, $zaito_desc, zaito_remote_url( $zaito_j['slug']
       <section class="blk">
         <h2>応募の流れ</h2>
         <?php
-        // 録画面接のある求人は、質問の数と答える時間も書く（inc/video-interview.php）。
+        // 録画面接のある求人は、そこがふつうのバイトの応募といちばん違うので、先に大きく説明する（inc/video-interview.php）。
         $zaito_vq  = function_exists( 'zaito_video_job_questions' ) ? zaito_video_job_questions( $zaito_j['post_id'] ) : array();
-        $zaito_vs  = $zaito_vq ? zaito_video_job_seconds( $zaito_j['post_id'] ) : array();
-        $zaito_vsl = $zaito_vs ? ( min( $zaito_vs ) === max( $zaito_vs ) ? max( $zaito_vs ) . '秒' : min( $zaito_vs ) . '〜' . max( $zaito_vs ) . '秒' ) : '';
+        $zaito_vsl = $zaito_vq ? zaito_video_seconds_label( $zaito_j['post_id'] ) : '';
+        $zaito_vmn = $zaito_vq ? zaito_video_total_minutes( $zaito_j['post_id'] ) : 0;
         $zaito_img = function ( $f, $alt ) {
             return '<img src="' . esc_url( get_template_directory_uri() . '/assets/flow/' . $f ) . '" alt="' . esc_attr( $alt ) . '" width="600" loading="lazy" decoding="async">';
         };
         ?>
-        <p class="aflow-lead">応募から面接まで、すべてzaitoの中で進みます。スマホだけでも大丈夫です。</p>
+        <?php if ( $zaito_vq ) : ?>
+        <div class="vbox">
+          <p class="vbox-h"><span class="ms" aria-hidden="true">videocam</span>この求人は「録画面接」で選考します</p>
+          <p>面接の日程を決める前に、<?php echo esc_html( $zaito_j['company'] ); ?>からの質問<?php echo count( $zaito_vq ); ?>問に、スマホやパソコンで、動画で答えます。好きな時間に、家から答えられます（全部で約<?php echo (int) $zaito_vmn; ?>分）。</p>
+          <ul>
+            <li>質問は1問ずつ画面に出て、読み上げられます。</li>
+            <li>考える時間は<?php echo (int) zaito_video_think_seconds(); ?>秒、答える時間は1問<?php echo esc_html( $zaito_vsl ); ?>です。早く答え終わったら、ボタンで止められます。</li>
+            <li>最初に、記録されない練習の質問があります。撮り直しも1問につき1回できます。</li>
+            <li>動画を見られるのは<?php echo esc_html( $zaito_j['company'] ); ?>とzaitoの運営だけです。応募から<?php echo (int) zaito_video_keep_days(); ?>日で自動で消えます。</li>
+          </ul>
+        </div>
+        <?php endif; ?>
         <ol class="aflow">
-          <li><div class="tx"><b>無料登録（はじめての方だけ）</b><p>「この求人に応募する」を押して、お名前・学校名・メールアドレスを入れます。登録が終わると、そのまま応募フォームが開きます。</p></div><?php echo $zaito_img( '1-signup.webp', '無料登録の画面' ); // エスケープ済み ?></li>
-          <li><div class="tx"><b>応募フォームを送る</b><p>氏名・生年月日・お住まいの都道府県・電話番号・在学状況などを入れて送ります。電話番号は、企業が面接の日程などを連絡するときに使います。メールアドレスは企業には送られません。</p></div><?php echo $zaito_img( '2-apply.webp', '応募フォームの画面' ); // エスケープ済み ?></li>
+          <li><div class="tx"><b>応募フォームを送る</b><p>氏名・生年月日・お住まいの都道府県・電話番号・在学状況などを入れて送ります。はじめての方は、メールアドレスも入れると、zaitoへの無料登録も一緒に済みます。</p><p>電話番号は、企業が面接の日程などを連絡するときに使います。メールアドレスは企業には送られません。</p></div><?php echo $zaito_img( '2-apply.webp', '応募フォームの画面' ); // エスケープ済み ?></li>
           <?php if ( $zaito_vq ) : ?>
-          <li><div class="tx"><b>録画面接に答える（<?php echo count( $zaito_vq ); ?>問）</b><p>応募フォームを送ると、録画面接に進みます。質問は1問ずつ画面に出て読み上げられ、考える時間<?php echo (int) zaito_video_think_seconds(); ?>秒のあと、<?php echo esc_html( $zaito_vsl ); ?>で答えます。最初に記録されない練習の質問があり、撮り直しも1問につき1回できます。</p><p>動画は<?php echo esc_html( $zaito_j['company'] ); ?>とzaitoの運営だけが見られ、応募から<?php echo (int) zaito_video_keep_days(); ?>日で自動で消えます。動画を送り終えると、応募が企業に届きます。</p></div><?php echo $zaito_img( '3-video.webp', '録画面接の画面' ); // エスケープ済み ?></li>
+          <li class="hl"><div class="tx"><b>録画面接に答える（<?php echo count( $zaito_vq ); ?>問・約<?php echo (int) $zaito_vmn; ?>分）</b><p>応募フォームを送ると、そのまま録画面接の画面に進みます。カメラとマイクを使うので、iPhoneはSafari、AndroidはChromeで開いてください。</p><p>動画を送り終えると、応募が<?php echo esc_html( $zaito_j['company'] ); ?>に届きます。</p></div><?php echo $zaito_img( '3-video.webp', '録画面接の画面' ); // エスケープ済み ?></li>
           <?php endif; ?>
           <li><div class="tx"><b>企業とメッセージでやりとり</b><p><?php echo esc_html( $zaito_j['company'] ); ?>から、zaitoのメッセージで連絡が届きます。届いたときはメールでもお知らせします。面接や面談は、Zoomなどのオンラインで行います。</p></div><?php echo $zaito_img( '4-message.webp', 'メッセージの画面' ); // エスケープ済み ?></li>
         </ol>
@@ -207,7 +217,8 @@ zaito_remote_head( $zaito_title, $zaito_desc, zaito_remote_url( $zaito_j['slug']
           <p class="cap"><a href="<?php echo esc_url( zaito_remote_url() ); ?>">ほかの完全在宅の求人を見る</a></p>
         <?php else : ?>
           <a class="btn btn-p btn-lg" id="zgo" href="<?php echo esc_url( $zaito_go ); ?>" rel="nofollow"><?php echo esc_html( $zaito_go_lb ); ?><span class="ms" aria-hidden="true"><?php echo $zaito_direct ? 'arrow_forward' : 'open_in_new'; ?></span></a>
-          <p class="cap"><?php echo $zaito_direct ? 'zaitoの応募フォームが開きます' : esc_html( $zaito_j['company'] ) . 'の募集ページに移動します'; ?></p>
+          <?php $zaito_cvq = $zaito_direct && function_exists( 'zaito_video_job_questions' ) ? zaito_video_job_questions( $zaito_j['post_id'] ) : array(); ?>
+          <p class="cap"><?php echo $zaito_direct ? ( $zaito_cvq ? '応募フォームのあと、録画面接（' . count( $zaito_cvq ) . '問・約' . (int) zaito_video_total_minutes( $zaito_j['post_id'] ) . '分）があります' : 'zaitoの応募フォームが開きます' ) : esc_html( $zaito_j['company'] ) . 'の募集ページに移動します'; ?></p>
           <button type="button" class="btn btn-g fav-wide u022" data-fav="<?php echo esc_attr( $zaito_j['slug'] ); ?>" aria-pressed="false"><span class="u022-ico"><?php echo zaito_u022_heart(); // 固定のSVGのみ ?></span><span class="lb">保存する</span></button>
           <?php $zaito_favn = function_exists( 'zaito_fav_count' ) ? zaito_fav_count( $zaito_j['slug'] ) : 0; ?>
           <p class="u022-meta" data-fav-count="<?php echo esc_attr( $zaito_j['slug'] ); ?>" data-n="<?php echo esc_attr( $zaito_favn ); ?>"<?php echo $zaito_favn ? '' : ' hidden'; ?>><span class="u022-roll" aria-live="polite"><span><?php echo esc_html( $zaito_favn ); ?></span><span></span></span>人が保存しています</p>
@@ -312,12 +323,13 @@ zaito_remote_head( $zaito_title, $zaito_desc, zaito_remote_url( $zaito_j['slug']
     var a = document.getElementById(id);
     if (!a) return;
     a.addEventListener('click', function (e) {
-      if (member()) { track('remote_apply_click', { job: slug }); return; }
+      // 直接掲載の求人は、登録していなくてもそのまま応募フォームへ（フォームで登録も一緒にする）。
+      if (member() || DIRECT) { track('remote_apply_click', { job: slug }); return; }
       e.preventDefault();
       openForm();
     });
   });
-  if (location.hash === '#apply' && !member()) { openForm(); }
+  if (location.hash === '#apply' && !member() && !DIRECT) { openForm(); }
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();

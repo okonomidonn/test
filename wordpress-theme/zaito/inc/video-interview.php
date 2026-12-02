@@ -70,6 +70,23 @@ function zaito_video_question_seconds( $app_id, $i ) {
 	$s = get_post_meta( $app_id, 'video_seconds', true );
 	return zaito_video_norm_seconds( is_array( $s ) && isset( $s[ $i ] ) ? $s[ $i ] : 0 );
 }
+/** 録画面接にかかる時間の目安（分）。練習1問と、考える時間・答える時間・確かめる時間を足す。 */
+function zaito_video_total_minutes( $job_id ) {
+	$secs = zaito_video_job_seconds( $job_id );
+	if ( ! $secs ) {
+		return 0;
+	}
+	$t = array_sum( $secs ) + count( $secs ) * ( zaito_video_think_seconds() + 20 ) + zaito_video_practice_seconds() + zaito_video_think_seconds() + 120;
+	return (int) max( 3, ceil( $t / 60 ) );
+}
+/** 答える時間の書き方（「60秒」「20〜60秒」）。 */
+function zaito_video_seconds_label( $job_id ) {
+	$s = zaito_video_job_seconds( $job_id );
+	if ( ! $s ) {
+		return '';
+	}
+	return min( $s ) === max( $s ) ? max( $s ) . '秒' : min( $s ) . '〜' . max( $s ) . '秒';
+}
 /** 読み上げる文。質問の（ ）の中は、画面で読む補足なので読み上げない。 */
 function zaito_video_spoken( $q ) {
 	$t = trim( preg_replace( '/[（(][^）)]*[）)]/u', '', (string) $q ) );

@@ -81,7 +81,7 @@ jobs:
         run: |
           $HELPER <<'PHP'
           <?php
-          update_option( 'zaito_video_enabled', 0 );
+          update_option( 'zaito_video_enabled', 1 ); // 本番と同じオンに戻す。
           $n = 0;
           require_once ABSPATH . 'wp-admin/includes/user.php';
           foreach ( get_users( array( 'search' => 'sample-co-*', 'search_columns' => array( 'user_email' ) ) ) as $u ) {
@@ -99,7 +99,7 @@ jobs:
           foreach ( get_posts( array( 'post_type' => 'zaito_interest', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids', 'meta_query' => array( array( 'key' => 'email', 'value' => '^sample-st-s[0-9]+@example\\.invalid$', 'compare' => 'REGEXP' ) ) ) ) as $i ) { wp_delete_post( $i, true ); $n++; }
           $admin = get_users( array( 'role' => 'administrator', 'number' => 1, 'orderby' => 'ID' ) )[0];
           WP_Session_Tokens::get_instance( $admin->ID )->destroy_all();
-          echo "消したもの: {$n} 件。録画面接は off に戻した。\n";
+          echo "消したもの: {$n} 件。録画面接は on（本番と同じ）に戻した。\n";
           PHP
 
       - name: Upload shots

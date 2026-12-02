@@ -887,3 +887,9 @@ html.reco-lock,html.reco-lock body{overflow:hidden}
 .aflow img{display:block;width:150px;height:auto;max-height:200px;object-fit:cover;object-position:top;border:1px solid var(--z-line);border-radius:10px;background:var(--z-surface)}
 .aflow-note{margin:8px 0 0;font-size:12px;color:var(--z-text-4)}
 @media (max-width:560px){.aflow li{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px}.aflow img{width:100%;max-width:300px;max-height:220px}}
+.vbox{margin:0 0 16px;padding:18px 20px;border-radius:12px;background:var(--z-blue-light);border:1.5px solid var(--z-blue)}
+.vbox-h{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:17px;font-weight:700;color:var(--z-navy)}
+.vbox-h .ms{font-size:24px;color:var(--z-blue)}
+.vbox p{margin:0 0 8px;font-size:15px;line-height:1.75;color:var(--z-text-2)}
+.vbox ul{margin:0;padding:0 0 0 20px;font-size:14px;line-height:1.8;color:var(--z-text-2)}
+.aflow li.hl{border:1.5px solid var(--z-blue)}

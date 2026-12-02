@@ -210,60 +210,20 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
     (await sp.locator('h1').innerText().catch(() => '')).includes('自動テスト') ? ok('5b 求人の詳細', '詳細ページが開けた') : ng('5b 求人の詳細', '詳細ページの見出しが違う: ' + sp.url());
     (await sp.locator('body').innerText()).includes('就業場所の変更の範囲') ? ok('5c 労働条件', '詳細ページに労働条件の表が出ている') : ng('5c 労働条件', '詳細ページに労働条件が出ていない');
 
-    // 6. 学生の登録（「この求人に応募する」→ 登録 → 5問の質問 → 応募ページ）
-    await sp.locator('a,button', { hasText: 'この求人に応募する' }).filter({ visible: true }).first().click();
-    await sp.waitForTimeout(800);
-    const rf = sp.locator('#zsignup');
-    await rf.locator('[name=name_last]').fill('試験');
-    await rf.locator('[name=name_first]').fill('太郎');
-    await rf.locator('[name=school]').fill('テスト大学');
-    await rf.locator('[name=email]').fill(stEmail);
-    await shot(sp, '07_student_signup', false);
+    // 6. 「この求人に応募する」→ 登録していなくても、そのまま応募フォーム（メールアドレスの欄つき。送ると登録と応募が一度に済む）
     const t0 = Date.now();
-    await rf.locator('button').filter({ hasText: '登録して' }).click();
-    // 直接掲載の求人は、登録したらそのまま応募フォームへ進む（希望の質問は出ない）。古い流れの質問の画面でもよい。
-    await Promise.race([sp.waitForURL(/\/apply\//, { timeout: 20000 }), sp.locator('#zprofile').waitFor({ state: 'visible', timeout: 20000 })]);
-    console.log(`   登録ボタンから質問の画面まで ${((Date.now() - t0) / 1000).toFixed(1)}秒`);
-    const t1 = Date.now();
-    // 直接掲載の求人は、登録したらそのまま応募フォームへ進む（希望の質問は出ない）。
-    await sp.waitForURL(/\/apply\//, { timeout: 8000 }).catch(() => {});
-    for (let k = 0; k < 8; k++) {
-      if (/\/apply\//.test(sp.url())) break;
-      const save = sp.locator('#zprofile button', { hasText: '保存して応募ページへ進む' });
-      if (await save.isVisible()) { await Promise.all([sp.waitForLoadState('domcontentloaded'), save.click()]); await sp.waitForTimeout(1500); break; }
-      const opt = sp.locator('#zprofile label:visible').first();
-      if (await opt.count()) await opt.click({ timeout: 3000 }).catch(() => {});
-      await sp.locator('#zprofile button', { hasText: '次へ' }).filter({ visible: true }).first().click({ timeout: 10000 });
-      await sp.waitForTimeout(600);
-    }
-    console.log(`   5問の質問に答えて応募ページまで ${((Date.now() - t1) / 1000).toFixed(1)}秒`);
-    await shot(sp, '07b_student_after_sheet');
-    const stId = Number(php(`$p = get_posts( array( 'post_type' => 'zaito_interest', 'post_status' => 'any', 'fields' => 'ids', 'posts_per_page' => 1, 'meta_query' => array( array( 'key' => 'email', 'value' => '${stEmail}' ) ) ) ); echo $p ? $p[0] : 0;`));
-    if (!stId) throw new Error('学生の登録ができなかった: ' + sp.url() + ' ' + await errorsOn(sp));
-    ok('6a 学生の登録', `登録できた（${stId}）→ ${sp.url().replace(BASE, '')}`);
-
-    // 応募フォームを開く（本人確認の前は、確認のリンクを送る画面になるはず）。
-    await go(sp, `/remote/${slug}/apply/`);
-    await shot(sp, '07b_apply_before_verify');
-    const linkBtn = sp.locator('form:has([name=send_link]) button, button[name=send_link], input[name=send_link]').first();
-    if (await linkBtn.count()) {
-      await Promise.all([sp.waitForLoadState('domcontentloaded'), linkBtn.click()]); await sp.waitForTimeout(1000);
-      ok('6b 本人確認の前の応募', '確認のリンクを送る画面が出て、送れた（メールは info@ で確かめる）');
-    } else {
-      const direct = await sp.locator('form:has([name=message])').count();
-      direct ? ok('6b 本人確認の前の応募', 'メールの確認なしで応募フォームが出た') : ng('6b 本人確認の前の応募', '応募フォームも確認のリンクのボタンも出ない → ' + sp.url().replace(BASE, ''));
-    }
-    // メールのボタンを押したことにする（メールに入るのと同じリンクをサーバーで作る）。
-    const login = php(`echo zaito_my_login_url( ${stId} );`);
-    await go(sp, login);
-    const verified = php(`echo zaito_interest_verified( ${stId} ) ? 1 : 0;`);
-    verified === '1' ? ok('6c メールアドレスの確認', 'メールのリンクで確認済みになった') : ng('6c メールアドレスの確認', 'リンクを開いても確認済みにならない');
+    await sp.locator('a,button', { hasText: 'この求人に応募する' }).filter({ visible: true }).first().click();
+    await sp.waitForURL(/\/apply\//, { timeout: 20000 });
+    console.log(`   応募ボタンから応募フォームまで ${((Date.now() - t0) / 1000).toFixed(1)}秒`);
+    await shot(sp, '07_apply_new');
+    (await sp.locator('#zapply [name=email]').count()) ? ok('6a 未登録の応募', '登録なしで応募フォームが開き、メールアドレスの欄がある') : ng('6a 未登録の応募', 'メールアドレスの欄がない → ' + sp.url().replace(BASE, ''));
 
     // 7. 応募
     await go(sp, `/remote/${slug}/apply/`);
     await shot(sp, '08_apply_form');
     const pf = sp.locator('form:has([name=message])').first();
     if (!(await pf.count())) throw new Error('応募フォームが出ない: ' + sp.url());
+    if (await pf.locator('[name=email]').count()) await pf.locator('[name=email]').fill(stEmail);
     await pf.locator('[name=name_last]').fill('試験');
     await pf.locator('[name=name_first]').fill('太郎');
     await pf.locator('[name=kana_last]').fill('シケン'); // カタカナでも、ひらがなにそろえて受け付ける
@@ -285,6 +245,12 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
     if (await pf.locator('[name=answer]').count()) await pf.locator('[name=answer]').fill('週に12時間くらいです。');
     await submit(sp, pf);
     await shot(sp, '09_after_apply');
+    const stId = Number(php(`$p = get_posts( array( 'post_type' => 'zaito_interest', 'post_status' => 'any', 'fields' => 'ids', 'posts_per_page' => 1, 'meta_query' => array( array( 'key' => 'email', 'value' => '${stEmail}' ) ) ) ); echo $p ? $p[0] : 0;`));
+    if (!stId) throw new Error('応募で登録ができなかった: ' + sp.url() + ' ' + await errorsOn(sp));
+    ok('6b 応募と同時の登録', `登録できた（${stId}）`);
+    // 登録の確認メールのボタンを押したことにする（別のタブで開く。応募のあとの画面はそのまま）。
+    { const vpg = await sp.context().newPage(); await go(vpg, php(`echo zaito_my_login_url( ${stId} );`)); await vpg.close(); }
+    php(`echo zaito_interest_verified( ${stId} ) ? 1 : 0;`) === '1' ? ok('6c メールアドレスの確認', 'メールのリンクで確認済みになった') : ng('6c メールアドレスの確認', 'リンクを開いても確認済みにならない');
     appId = Number(php(`$p = get_posts( array( 'post_type' => 'zaito_application', 'post_status' => 'any', 'fields' => 'ids', 'posts_per_page' => 1, 'meta_query' => array( array( 'key' => 'job_id', 'value' => ${jobId} ), array( 'key' => 'interest_id', 'value' => ${stId} ) ) ) ); echo $p ? $p[0] : 0;`));
     if (!appId) throw new Error('応募ができなかった: ' + sp.url() + ' ' + await errorsOn(sp));
     ok('7 学生の応募', `応募できた（応募${appId}）→ ${sp.url().replace(BASE, '')}`);
