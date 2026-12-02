@@ -258,6 +258,10 @@ function zaito_nl_mypage_url( $campaign, $member ) {
  */
 function zaito_nl_build_body( $intro, $slugs, $campaign, $member = 0 ) {
     $host = preg_replace( '/^www\./', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+    // 冒頭の文に {JOB:求人のスラッグ} と書くと、その求人へのリンク（配信ごとの計測つき）に置き換える。例：{JOB:d523}
+    $intro = preg_replace_callback( '/\{JOB:([a-z0-9-]+)\}/', function ( $m ) use ( $campaign, $member ) {
+        return zaito_remote_job( $m[1] ) ? zaito_nl_job_url( $m[1], $campaign, $member ) : '';
+    }, (string) $intro );
     $body = trim( $intro ) . "\n\n"
         . "━━━━━━━━━━━━━━━━\n"
         . "新しく載った在宅求人\n"
@@ -373,6 +377,7 @@ function zaito_nl_render_admin() {
         <h2>2. 件名と冒頭の文章</h2>
         <p><label>件名<br><input type="text" name="subject" id="znl-subject" class="large-text" style="max-width:960px" value=""></label></p>
         <p><label>冒頭の文章<br><textarea name="intro" rows="4" class="large-text" style="max-width:960px"><?php echo esc_textarea( zaito_nl_default_intro() ); ?></textarea></label></p>
+        <p class="description">文の中に {JOB:d523} のように書くと、その求人へのリンク（どの配信から来たか数えられるもの）に置き換わります。「d523」は求人ページのURLの最後の部分です。</p>
 
         <h2>3. 確認して送る</h2>
         <p>
