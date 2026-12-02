@@ -1,0 +1,134 @@
+name: Prod newsletter send (新着メールを本番の登録者に送る・時間を決めて)
+
+# 2026-12-03 運営者の依頼（「12時に送るわ。自動で送ってくれるの？」）。録画面接とSales Link Japanのお知らせ。
+# 管理画面の「新着メール配信」と同じ配信を、サーバーの中でまとめて送る（画面を開いておかなくてよい）。
+# - push のときは MODE=check（送らない。送り先の数と件名、求人があるかを確かめるだけ）。
+# - 送るのは workflow_dispatch で mode=send のときだけ。NOT_BEFORE（日本時間）より前なら送らない。
+# - 同じ件名の配信が配信履歴にあれば送らない（2回送らないように）。送信中の配信が残っていても送らない。
+# - 送り先・文面の分け方は管理画面と同じ（学生・不明と高校生には学生向け、学生ではない人には別の文）。
+# メールアドレスや名前はログに出さない（数だけ）。
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check（確かめるだけ）か send（送る）"
+        required: true
+        default: check
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/prod-nl-send.yml"
+
+concurrency:
+  group: prod-nl-send
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'check' }}
+      FILE: sales/newsletter/2026-12-03_録画面接_SLJ.txt
+      FILE_OTHER: sales/newsletter/2026-12-03_録画面接_SLJ_学生ではない人.txt
+      SLUGS: d523
+      NOT_BEFORE: "2026-12-03 11:55"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+      - name: Build the PHP
+        run: |
+          python3 - <<'PY'
+          import base64, json, os
+          def read(f):
+              t = open(f, encoding='utf-8').read().strip().split('\n')
+              assert t[0].startswith('件名: '), f
+              return t[0][len('件名: '):].strip(), '\n'.join(t[1:]).strip()
+          subject, intro = read(os.environ['FILE'])
+          _, intro_other = read(os.environ['FILE_OTHER'])
+          data = {
+              'mode': os.environ['MODE'],
+              'subject': subject,
+              'intro': intro,
+              'intro_other': intro_other,
+              'slugs': os.environ['SLUGS'].split(','),
+              'not_before': os.environ['NOT_BEFORE'],
+          }
+          b64 = base64.b64encode(json.dumps(data, ensure_ascii=False).encode()).decode()
+          open('/tmp/data.b64', 'w').write(b64)
+          PY
+          cat > /tmp/send.php <<'PHP'
+          <?php
+          $d = json_decode( base64_decode( trim( file_get_contents( '/tmp/zaito_nl_data.b64' ) ) ), true );
+          @unlink( '/tmp/zaito_nl_data.b64' );
+          if ( ! is_array( $d ) ) { echo "データを読めなかった\n"; exit( 1 ); }
+          if ( defined( 'ZAITO_STAGING' ) && ZAITO_STAGING ) { echo "試験環境なので中止\n"; exit( 1 ); }
+          if ( 'zaito-work.com' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) { echo "本番ではないので中止\n"; exit( 1 ); }
+          if ( ! function_exists( 'zaito_nl_run_batch' ) ) { echo "本番のテーマが古い（zaito_nl_run_batch がない）ので中止\n"; exit( 1 ); }
+
+          $subject = sanitize_text_field( $d['subject'] );
+          $intro   = sanitize_textarea_field( $d['intro'] );
+          $other   = sanitize_textarea_field( $d['intro_other'] );
+          $slugs   = array_values( array_filter( array_map( 'sanitize_key', (array) $d['slugs'] ), 'zaito_remote_job' ) );
+          echo "件名: {$subject}\n";
+          echo "求人: " . ( $slugs ? implode( ',', $slugs ) : 'なし' ) . "\n";
+          if ( ! $slugs ) { echo "求人が見つからないので中止\n"; exit( 1 ); }
+          foreach ( zaito_nl_intro_slugs( $intro ) as $s ) {
+              if ( ! zaito_remote_job( $s ) ) { echo "本文の {JOB:{$s}} の求人が見つからないので中止\n"; exit( 1 ); }
+          }
+
+          $to = zaito_nl_recipients();
+          $k  = array( 'student' => 0, 'other' => 0, 'hs' => 0 );
+          foreach ( $to as $id ) $k[ zaito_nl_member_kind( $id ) ]++;
+          echo "送り先: " . count( $to ) . "人（学生・不明 {$k['student']} / 学生ではない人 {$k['other']} / 高校生 {$k['hs']}。高校生には学生向けの文）\n";
+
+          $history = get_option( 'zaito_nl_history', array() );
+          foreach ( is_array( $history ) ? $history : array() as $h ) {
+              if ( isset( $h['subject'] ) && $h['subject'] === $subject ) { echo "同じ件名の配信が {$h['date']} に送られている（{$h['sent']}通）ので送らない\n"; exit( 0 ); }
+          }
+          if ( is_array( get_option( 'zaito_nl_campaign' ) ) ) { echo "送信中の配信が残っているので送らない（管理画面で確かめる）\n"; exit( 1 ); }
+
+          $now = current_time( 'Y-m-d H:i' );
+          echo "いま（日本時間）: {$now}\n";
+          if ( 'send' !== $d['mode'] ) { echo "確かめるだけ（MODE=check）。送っていない\n"; exit( 0 ); }
+          if ( $now < $d['not_before'] ) { echo "{$d['not_before']} より前なので送らない\n"; exit( 1 ); }
+
+          update_option( 'zaito_nl_campaign', array(
+              'id'          => current_time( 'YmdHi' ),
+              'subject'     => $subject,
+              'intro'       => $intro,
+              'intro_other' => $other,
+              'exclude_hs'  => false,
+              'slugs'       => $slugs,
+              'match'       => false,
+              'to'          => $to,
+              'next'        => 0,
+              'sent'        => 0,
+              'failed'      => 0,
+              'skipped'     => 0,
+              'started'     => $now,
+          ), false );
+          echo "送信を始めた\n";
+          while ( $r = zaito_nl_run_batch() ) {
+              echo "  {$r['next']} / {$r['total']}　送った {$r['sent']}　失敗 {$r['failed']}\n";
+              if ( $r['done'] ) break;
+              sleep( 2 );
+          }
+          echo "終わり: " . current_time( 'H:i' ) . "\n";
+          PHP
+          sed -i 's/^          //' /tmp/send.php
+      - name: Run on production
+        run: |
+          SSHC="ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }}"
+          $SSHC "umask 077; cat > /tmp/zaito_nl_data.b64" < /tmp/data.b64
+          $SSHC "wp --path=zaito-work.com/public_html eval-file -" < /tmp/send.php
