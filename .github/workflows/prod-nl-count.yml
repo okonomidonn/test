@@ -1,0 +1,46 @@
+name: Prod newsletter count (新着メールの配信先を数える・読むだけ)
+
+# 本番を読むだけ。新着メールの配信先（確認済み・配信停止していない）を、学生・学生ではない人・高校生に分けて数える。
+# メールアドレスや名前はログに出さない（数だけ）。メールは送らない。
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/prod-nl-count.yml"
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Count recipients on production
+        run: |
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=zaito-work.com/public_html eval-file -" <<'PHP'
+          <?php
+          $all = get_posts( array( 'post_type' => 'zaito_interest', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids' ) );
+          $unsub = 0; $unver = 0;
+          foreach ( $all as $id ) {
+              if ( get_post_meta( $id, 'unsubscribed', true ) ) { $unsub++; continue; }
+              if ( ! zaito_interest_verified( $id ) ) $unver++;
+          }
+          $ids = zaito_nl_recipients();
+          $k = array( 'student' => 0, 'other' => 0, 'hs' => 0 );
+          foreach ( $ids as $id ) $k[ zaito_nl_member_kind( $id ) ]++;
+          echo "登録（すべて）: " . count( $all ) . "\n";
+          echo "配信停止: {$unsub} / メール未確認: {$unver}\n";
+          echo "配信先（重複を除く）: " . count( $ids ) . "\n";
+          echo "  学生・不明: {$k['student']}\n  学生ではない人: {$k['other']}\n  高校生: {$k['hs']}\n";
+          echo "高校生を除いた配信先: " . ( count( $ids ) - $k['hs'] ) . "\n";
+          PHP
