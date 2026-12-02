@@ -1,0 +1,53 @@
+name: Prod newsletter test (新着メールの試しの1通を info@ にだけ送る)
+
+# 本番のサーバーから、sales/newsletter/ の文面で、新着メールと同じ形の試しの1通を info@zaito-work.com にだけ送る。
+# 登録者には送らない。リンクは本番の求人ページ（計測の配信IDは test）。
+on:
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/prod-nl-test.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      FILE: sales/newsletter/2026-12-03_録画面接_SLJ.txt
+      SLUGS: d523
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+      - name: Build and send one test mail to info@
+        run: |
+          python3 - <<'PY'
+          import json, os
+          t = open(os.environ['FILE'], encoding='utf-8').read().strip().split('\n')
+          assert t[0].startswith('件名: ')
+          subject = '【テスト送信】' + t[0][len('件名: '):]
+          intro = '\n'.join(t[1:]).strip()
+          php = open('/dev/stdin').read() if False else ''
+          code = """<?php
+          $subject = %s;
+          $intro   = %s;
+          $slugs   = %s;
+          $intro = preg_replace_callback( '/\\\\{JOB:([a-z0-9-]+)\\\\}/', function ( $m ) { return zaito_remote_job( $m[1] ) ? zaito_nl_job_url( $m[1], 'test', 0 ) : ''; }, $intro );
+          $body = zaito_nl_build_body( $intro, $slugs, 'test', 0 );
+          $ok = zaito_nl_send_one( 'info@zaito-work.com', $subject, $body, home_url( '/' ) );
+          echo ( $ok ? '送信した：' : '送れなかった：' ) . "info@zaito-work.com\\n";
+          echo '件名：' . $subject . "\\n";
+          echo ( false === strpos( $body, '{JOB:' ) ? 'リンクの置き換え：OK' : 'リンクの置き換え：NG' ) . "\\n";
+          """ % (json.dumps(subject, ensure_ascii=False), json.dumps(intro, ensure_ascii=False), json.dumps(os.environ['SLUGS'].split(',')))
+          open('/tmp/nl.php', 'w', encoding='utf-8').write('\n'.join(l[10:] if l.startswith('          ') else l for l in code.split('\n')))
+          PY
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=zaito-work.com/public_html eval-file -" < /tmp/nl.php
