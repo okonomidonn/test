@@ -98,27 +98,60 @@ zaito_biz_head( '動画で質問に答える' );
 .iv-err{color:#C62828;font-size:14px;line-height:1.6;margin-top:8px}
 .iv-bar{height:8px;border-radius:999px;background:#E6EAF3;overflow:hidden;margin:10px 0 4px}
 .iv-bar i{display:block;height:100%;width:0;background:#3D5AFE}
+.iv-hero{border:1.5px solid #3D5AFE}
+.iv-prog{list-style:none;margin:0 0 16px;padding:0;display:flex;gap:6px}
+.iv-prog li{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:10px;background:#F4F6FA;color:#6B7590;font-size:12px;font-weight:700;text-align:center;line-height:1.3}
+.iv-prog li .ms{font-size:20px}
+.iv-prog li small{font-size:11px;font-weight:700}
+.iv-prog li.ok{color:#1A7F55;background:#EEF9F3}
+.iv-prog li.now{color:#fff;background:#3D5AFE}
+.iv .iv-eyebrow{margin:0 0 2px;font-size:13px;font-weight:700;color:#3D5AFE}
+.iv h1.iv-big{font-size:26px;line-height:1.35;margin:0 0 10px}
+.iv h1.iv-big span{color:#3D5AFE}
+.iv .iv-lead{font-size:16px}
+.iv .iv-lead b{color:#0B1530}
+.iv .iv-resume{font-size:14px;font-weight:700;color:#1A7F55}
+.iv-points{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:10px}
+.iv-points li{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.7}
+.iv-points .ms{flex:none;font-size:22px;color:#3D5AFE;margin-top:2px}
+.iv-points b{color:#0B1530}
 </style>
 <main class="iv">
 
   <!-- 1. はじめる前 -->
+  <?php
+  // この応募の答える時間（応募したときのもの）から、かかる時間の目安と、秒数の幅を出す。
+  $zaito_secs = array();
+  for ( $zaito_i = 0; $zaito_i < $zaito_total; $zaito_i++ ) {
+      $zaito_secs[] = zaito_video_question_seconds( $zaito_app, $zaito_i );
+  }
+  $zaito_min  = $zaito_secs ? (int) max( 2, round( ( array_sum( $zaito_secs ) + count( $zaito_secs ) * zaito_video_think_seconds() + zaito_video_practice_seconds() + zaito_video_think_seconds() ) / 60 ) ) : 0;
+  $zaito_rng  = $zaito_secs ? ( min( $zaito_secs ) === max( $zaito_secs ) ? max( $zaito_secs ) . '秒' : min( $zaito_secs ) . '〜' . max( $zaito_secs ) . '秒' ) : '';
+  ?>
   <div id="s-intro">
-    <div class="iv-card">
-      <div class="iv-co"><?php echo esc_html( $zaito_company ); ?></div>
-      <h1><?php echo esc_html( $zaito_job ? $zaito_job->post_title : '' ); ?></h1>
-      <p>応募の内容は保存しました。最後に、<?php echo esc_html( $zaito_company ); ?>からの質問に動画で答えると、応募が企業に届きます。</p>
-      <ol class="iv-flow">
-        <li><b>1</b><span>質問<?php echo (int) $zaito_total; ?>問に、1問60秒以内で答えます<?php echo $zaito_answered ? '（' . (int) $zaito_answered . '問は答え済み。続きから始めます）' : ''; ?>。</span></li>
-        <li><b>2</b><span>企業が回答を見て、話してみたい人にはzaitoのメッセージで連絡します。</span></li>
+    <div class="iv-card iv-hero">
+      <ol class="iv-prog" aria-label="応募の進み具合">
+        <li class="ok"><span class="ms" aria-hidden="true">check_circle</span>応募フォーム</li>
+        <li class="now"><span class="ms" aria-hidden="true">videocam</span>録画面接<small>いまここ</small></li>
+        <li><span class="ms" aria-hidden="true">chat</span>企業から連絡</li>
       </ol>
+      <p class="iv-eyebrow">応募の最後のステップです</p>
+      <h1 class="iv-big">ここから<span>録画面接</span>です</h1>
+      <p class="iv-lead"><b><?php echo esc_html( $zaito_company ); ?>からの質問<?php echo (int) $zaito_total; ?>問に、動画で答えてください。</b>答え終わると、応募が企業に届きます<?php echo $zaito_min ? '（全部で<b>約' . (int) $zaito_min . '分</b>）' : ''; ?>。</p>
+      <?php if ( $zaito_answered ) : ?><p class="iv-resume"><?php echo (int) $zaito_answered; ?>問は答え済みです。続きから始めます。</p><?php endif; ?>
+      <p class="iv-co">応募した求人：<?php echo esc_html( $zaito_job ? $zaito_job->post_title : '' ); ?></p>
     </div>
     <div class="iv-card">
       <h2>答え方</h2>
-      <p>質問は、録画の直前に1問ずつ画面に出て、読み上げられます。考える時間が<?php echo (int) zaito_video_think_seconds(); ?>秒あり、答える時間は質問ごとに20〜60秒で、質問と一緒に表示されます。時間より早く答え終わったら、ボタンで録画を止められます。撮り直しは1問につき1回までです。最初に、記録されない練習の質問が1問あります。</p>
+      <ul class="iv-points">
+        <li><span class="ms" aria-hidden="true">record_voice_over</span><span>質問は<b>1問ずつ</b>画面に出て、読み上げられます。</span></li>
+        <li><span class="ms" aria-hidden="true">timer</span><span>考える時間は<b><?php echo (int) zaito_video_think_seconds(); ?>秒</b>、答える時間は<b>1問<?php echo esc_html( $zaito_rng ); ?></b>です。早く答え終わったら、ボタンで止められます。</span></li>
+        <li><span class="ms" aria-hidden="true">replay</span><span>撮り直しは<b>1問につき1回</b>できます。最初に、記録されない<b>練習の質問</b>が1問あります。</span></li>
+      </ul>
       <p class="iv-note">静かで、顔が明るく映る場所で答えてください。通信の量は1問あたり5〜8MBほどです。</p>
       <label class="iv-check"><input type="checkbox" id="agree">動画は<?php echo esc_html( $zaito_company ); ?>とzaitoの運営だけが見られ、応募から30日（<?php echo esc_html( zaito_video_expire_label( $zaito_app ) ); ?>）で自動で消えることを確認しました。</label>
-      <button type="button" class="iv-btn" id="startBtn" disabled>録画面接に進む</button>
-      <p class="iv-note" style="margin-top:10px">今は答えずに、あとでマイページの「応募した求人」から続けることもできます。答え終わるまで、応募は企業に届きません。</p>
+      <button type="button" class="iv-btn" id="startBtn" disabled><span class="ms" aria-hidden="true">videocam</span>録画面接をはじめる</button>
+      <p class="iv-note" style="margin-top:10px">今は答えずに、あとでマイページの「応募した求人」から続けることもできます。<b>答え終わるまで、応募は企業に届きません。</b></p>
     </div>
   </div>
 
