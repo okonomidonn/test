@@ -147,31 +147,11 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
     await go(sp, `/remote/${slug}/`);
     await shot(sp, P + '_1_job_sp');
 
-    // 2. 学生の登録と応募
+    // 2. 学生の応募（登録していなくても、そのまま応募フォームへ。メールアドレスも入れて、登録と応募が一度に済む）
     await sp.locator('a,button', { hasText: 'この求人に応募する' }).filter({ visible: true }).first().click();
-    await sp.waitForTimeout(800);
-    const rf = sp.locator('#zsignup');
-    await rf.locator('[name=name_last]').fill('佐藤');
-    await rf.locator('[name=name_first]').fill('美咲');
-    await rf.locator('[name=school]').fill('〇〇大学');
-    await rf.locator('[name=email]').fill(stEmail);
-    await shot(sp, P + '_2_signup', false);
-    await rf.locator('button').filter({ hasText: '登録して' }).click();
-    // 直接掲載の求人は、登録したらそのまま応募フォームへ進む。
-    await Promise.race([sp.waitForURL(/\/apply\//, { timeout: 20000 }), sp.locator('#zprofile').waitFor({ state: 'visible', timeout: 20000 })]);
-    for (let k = 0; k < 8; k++) {
-      if (/\/apply\//.test(sp.url())) break;
-      const save = sp.locator('#zprofile button', { hasText: '保存して応募ページへ進む' });
-      if (await save.isVisible()) { await Promise.all([sp.waitForLoadState('domcontentloaded'), save.click()]); await sp.waitForTimeout(1500); break; }
-      const opt = sp.locator('#zprofile label:visible').first();
-      if (await opt.count()) await opt.click({ timeout: 3000 }).catch(() => {});
-      await sp.locator('#zprofile button', { hasText: '次へ' }).filter({ visible: true }).first().click({ timeout: 10000 });
-      await sp.waitForTimeout(600);
-    }
-    const stId = Number(php(`$p = get_posts( array( 'post_type' => 'zaito_interest', 'post_status' => 'any', 'fields' => 'ids', 'posts_per_page' => 1, 'meta_query' => array( array( 'key' => 'email', 'value' => '${stEmail}' ) ) ) ); echo $p ? $p[0] : 0;`));
-    await go(sp, php(`echo zaito_my_login_url( ${stId} );`));
-    await go(sp, `/remote/${slug}/apply/`);
+    await sp.waitForURL(/\/apply\//, { timeout: 20000 });
     const pf = sp.locator('form:has([name=message])').first();
+    if (await pf.locator('[name=email]').count()) await pf.locator('[name=email]').fill(stEmail);
     await pf.locator('[name=name_last]').fill('佐藤');
     await pf.locator('[name=name_first]').fill('美咲');
     await pf.locator('[name=kana_last]').fill('さとう');
@@ -191,6 +171,7 @@ if (/^https?:\/\/(www\.)?zaito-work\.com/.test(BASE)) { console.log('本番に�
     await sp.evaluate(() => window.scrollTo(0, 0));
     await shot(sp, P + '_3_apply_top', false);
     await submit(sp, pf);
+    const stId = Number(php(`$p = get_posts( array( 'post_type' => 'zaito_interest', 'post_status' => 'any', 'fields' => 'ids', 'posts_per_page' => 1, 'meta_query' => array( array( 'key' => 'email', 'value' => '${stEmail}' ) ) ) ); echo $p ? $p[0] : 0;`));
     appId = Number(php(`$p = get_posts( array( 'post_type' => 'zaito_application', 'post_status' => 'any', 'fields' => 'ids', 'posts_per_page' => 1, 'meta_query' => array( array( 'key' => 'job_id', 'value' => ${jobId} ), array( 'key' => 'interest_id', 'value' => ${stId} ) ) ) ); echo $p ? $p[0] : 0;`));
     if (!appId) throw new Error('応募ができなかった ' + await errorsOn(sp));
     ok('応募', `見本の応募（${appId}）`);
