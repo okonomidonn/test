@@ -176,6 +176,8 @@ ${V.x}
     await r.fulfill({ status: 200, body, headers: { 'content-type': u.includes('googleapis') ? 'text/css' : 'font/woff2', 'access-control-allow-origin': '*' } });
   });
   const shot = async (html, w, h, file) => {
+    // 12/03 運営者「画像から急募を消して」。急募の札は画像に入れない（本文の【急募】はそのまま）。
+    html = html.replace('<div class="kyu">急募</div>', '');
     await p.setViewportSize({ width: w, height: h });
     await p.setContent(html, { waitUntil: 'networkidle' });
     await p.evaluate(() => document.fonts.ready);
