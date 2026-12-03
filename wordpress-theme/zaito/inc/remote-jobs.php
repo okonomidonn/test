@@ -287,6 +287,7 @@ function zaito_remote_jobs() {
         */
         array(
             'slug'     => 'enjinn-remote-teleapo',
+            'closed'   => true, // 2026-12-03 アルバイトEXで過去掲載（掲載期間 11/12〜11/15）になっていた
             'company'  => '株式会社ENJINN',
             'title'    => '法人・士業の事務所へのテレアポ（週2〜3日）',
             'category' => 'オンライン営業',
