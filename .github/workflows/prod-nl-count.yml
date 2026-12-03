@@ -51,4 +51,14 @@ jobs:
           echo "配信停止: {$unsub} / メール未確認: {$unver}\n";
           echo "配信先（重複・動作確認用を除く）: " . count( $ids ) . "\n";
           echo "  学生・不明: {$k['student']}\n  学生ではない人: {$k['other']}\n  高校生: {$k['hs']}\n";
+          // 運営者のアドレス（運営へのお知らせ先）が登録者に入っているか。アドレスはログに出さない。
+          $ops = strtolower( trim( (string) zaito_direct_ops_email() ) );
+          $hit = array();
+          foreach ( $all as $id ) {
+              if ( strtolower( trim( (string) get_post_meta( $id, 'email', true ) ) ) === $ops ) $hit[] = $id;
+          }
+          echo "運営者のアドレスの登録: " . count( $hit ) . "件\n";
+          foreach ( $hit as $id ) {
+              echo "  登録{$id}　" . get_the_date( 'Y-m-d', $id ) . "　配信停止: " . ( get_post_meta( $id, 'unsubscribed', true ) ? 'あり ' . get_post_meta( $id, 'unsubscribed', true ) : 'なし' ) . "　送り先に入る: " . ( in_array( (int) $id, $ids, true ) ? 'はい' : 'いいえ' ) . "\n";
+          }
           PHP
