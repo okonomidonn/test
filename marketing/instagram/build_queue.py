@@ -21,9 +21,12 @@ caps.update(blocks(open(os.path.join(CAR, 'jobs', 'キャプション.md'), enco
 caps.update(blocks(open(os.path.join(CAR, 'about', 'キャプション.md'), encoding='utf-8').read()))
 intro = re.search(r'```\n(.*?)\n```', open(os.path.join(CAR, 'キャプション.md'), encoding='utf-8').read(), re.S).group(1)
 caps['intro'] = intro
+# 録画面接とSales Link Japanの宣伝（2026-12-03）。キャプションは marketing/sns/ の「## Instagram フィード」の文。
+_slj = open(os.path.join(ROOT, 'marketing', 'sns', '2026-12-03_録画面接_SLJ.md'), encoding='utf-8').read().split('## Instagram フィード', 1)[1]
+caps['slj-video'] = re.search(r'```\n(.*?)\n```', _slj, re.S).group(1)
 
 # 紹介系と求人紹介を交互に並べる
-ORDER = ['intro', 'jobs-gakusei', 'about-faq', 'jobs-mikeiken', 'about-tsukaikata', 'jobs-pay1500', 'jobs-tanjikan', 'jobs-jimu']
+ORDER = ['intro', 'jobs-gakusei', 'about-faq', 'slj-video', 'jobs-mikeiken', 'about-tsukaikata', 'jobs-pay1500', 'jobs-tanjikan', 'jobs-jimu']
 qpath = os.path.join(os.path.dirname(__file__), 'queue.json')
 old = {p['id']: p for p in json.load(open(qpath, encoding='utf-8'))} if os.path.exists(qpath) else {}
 queue = []
