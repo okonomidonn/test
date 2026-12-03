@@ -58,6 +58,17 @@ jobs:
               if ( strtolower( trim( (string) get_post_meta( $id, 'email', true ) ) ) === $ops ) $hit[] = $id;
           }
           echo "運営者のアドレスの登録: " . count( $hit ) . "件\n";
+          // 直近の配信の反応（メールから戻った人・求人の応募ページへ進んだ人・配信停止）
+          $hist = get_option( 'zaito_nl_history', array() );
+          $st   = get_option( 'zaito_nl_stats', array() );
+          foreach ( array_slice( is_array( $hist ) ? $hist : array(), -3 ) as $h ) {
+              $c = isset( $st[ $h['id'] ] ) ? $st[ $h['id'] ] : array( 'returns' => array(), 'clicks' => array(), 'unsub' => array() );
+              echo "配信 {$h['date']}「{$h['subject']}」送った {$h['sent']}通　メールから戻った人 " . count( $c['returns'] ) . "人　応募ページへ進んだ人 " . count( $c['clicks'] ) . "人　配信停止 " . count( $c['unsub'] ) . "人\n";
+          }
+          // 直接掲載の応募（今日の分）
+          $n = 0;
+          foreach ( zaito_direct_applications( 'all' ) as $a ) { if ( get_the_date( 'Y-m-d', $a ) === current_time( 'Y-m-d' ) ) $n++; }
+          echo "今日の直接掲載への応募: {$n}件\n";
           foreach ( $hit as $id ) {
               echo "  登録{$id}　" . get_the_date( 'Y-m-d', $id ) . "　配信停止: " . ( get_post_meta( $id, 'unsubscribed', true ) ? 'あり ' . get_post_meta( $id, 'unsubscribed', true ) : 'なし' ) . "　送り先に入る: " . ( in_array( (int) $id, $ids, true ) ? 'はい' : 'いいえ' ) . "\n";
           }
