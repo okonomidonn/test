@@ -1,5 +1,5 @@
 // 録画面接とSales Link Japanの宣伝画像（2026-12-03）を作る。
-// 使い方: node make_slj_images.js → img/slj/ に
+// 使い方: node make_slj_images.js a（または b） → img/slj/a/（b/）に
 //   ig_01.png〜ig_04.png（Instagramのフィード・1080×1350・カルーセル）
 //   story.png（Instagramのストーリーズ・1080×1920）
 //   x.png（X・1600×900）
@@ -10,7 +10,32 @@ const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const OUT = path.join(__dirname, 'img', 'slj');
+// 見出しのパターン（12/03 運営者「1,2で作って両方見たい」）。node make_slj_images.js a / b
+//   a: 応募したら、その場で面接
+//   b: 応募から面接まで、スマホで5分
+const VARIANTS = {
+  a: {
+    ig: '<h1 style="margin-top:36px;font-size:146px">応募したら、<br><em>その場で面接</em></h1>',
+    igSub: 'zaitoで「録画面接」が始まりました。<br>スマホで動画に答える面接です（約5分）。',
+    story: '<h1 style="margin-top:36px;font-size:146px">応募したら、<br><em>その場で面接</em></h1>',
+    storySub: 'スマホで動画に答える面接です（約5分）',
+    x: '<h1 style="margin-top:30px;font-size:108px">応募したら、<br><em>その場で面接</em></h1>',
+    xSub: 'zaitoで「録画面接」が始まりました。<br>スマホで動画に答える面接です（約5分）。',
+    flowK: '応募から面接まで', flowH: 'スマホで<em>約5分</em>',
+  },
+  b: {
+    ig: '<h1 style="margin-top:36px;font-size:150px"><span style="font-size:100px">応募から面接まで、</span><br>スマホで<em>5分</em></h1>',
+    igSub: 'zaitoで「録画面接」が始まりました。<br>応募したら、その場でスマホで面接。',
+    story: '<h1 style="margin-top:36px;font-size:150px"><span style="font-size:100px">応募から面接まで、</span><br>スマホで<em>5分</em></h1>',
+    storySub: '応募したら、その場でスマホで面接',
+    x: '<h1 style="margin-top:30px;font-size:116px;white-space:nowrap"><span style="font-size:72px">応募から面接まで、</span><br>スマホで<em>5分</em></h1>',
+    xSub: 'zaitoで「録画面接」が始まりました。<br>応募したら、その場でスマホで面接。',
+    flowK: '応募の流れ', flowH: 'その場で<em>録画面接</em>',
+  },
+};
+const KEY = process.argv[2] || 'a';
+const V = VARIANTS[KEY];
+const OUT = path.join(__dirname, 'img', 'slj', KEY);
 fs.mkdirSync(OUT, { recursive: true });
 
 const CSS = `
@@ -61,8 +86,8 @@ const N = 4;
 
 const ig1 = ig(1, N, `<div class="mid">
 <div class="kyu">急募</div>
-<h1 style="margin-top:36px;font-size:150px">応募して<br><em>即面接</em></h1>
-<p class="sub" style="margin-top:48px;font-size:42px">zaitoで「録画面接」が始まりました。<br>応募したら、その場でスマホで面接。</p>
+${V.ig}
+<p class="sub" style="margin-top:48px;font-size:42px">${V.igSub}</p>
 </div>`);
 
 const ig2 = ig(2, N, `<div class="mid">
@@ -78,8 +103,8 @@ const ig2 = ig(2, N, `<div class="mid">
 </div></div>`, 'zaito-work.com/remote/d523/');
 
 const ig3 = ig(3, N, `<div class="mid">
-<div class="k">応募から面接まで</div>
-<h1 style="margin-top:24px;font-size:96px">スマホで<em>約5分</em></h1>
+<div class="k">${V.flowK}</div>
+<h1 style="margin-top:24px;font-size:96px">${V.flowH}</h1>
 <div class="steps" style="margin-top:64px">
 <div style="gap:36px;padding:34px 0"><b style="font-size:72px;width:56px">1</b><p style="font-size:44px">応募フォームを送る</p></div>
 <div style="gap:36px;padding:34px 0"><b style="font-size:72px;width:56px">2</b><p style="font-size:44px">そのまま録画面接に答える<small style="margin-top:8px;font-size:30px">質問は5問。答える前に練習もできます</small></p></div>
@@ -105,8 +130,8 @@ const story = page(1080, 1920, `
 `, `<div class="s"><div class="top"><div class="logo">za<span>i</span>to</div></div>
 <div style="margin-top:150px">
 <div class="kyu">急募</div>
-<h1 style="margin-top:36px;font-size:150px">応募して<br><em>即面接</em></h1>
-<p class="sub" style="margin-top:40px;font-size:42px">応募したら、その場でスマホで面接（約5分）</p>
+${V.story}
+<p class="sub" style="margin-top:40px;font-size:42px">${V.storySub}</p>
 </div>
 <div style="margin-top:110px">
 <div class="k">完全在宅の法人向け電話アポ取り</div>
@@ -129,8 +154,8 @@ const x = page(1600, 900, `
 `, `<div class="s">
 <div class="l"><div class="logo">za<span>i</span>to</div>
 <div class="mid"><div class="kyu">急募</div>
-<h1 style="margin-top:30px;font-size:128px">応募して<br><em>即面接</em></h1>
-<p class="sub" style="margin-top:34px;font-size:34px">zaitoで「録画面接」が始まりました。<br>応募したら、その場でスマホで面接。</p></div></div>
+${V.x}
+<p class="sub" style="margin-top:34px;font-size:34px">${V.xSub}</p></div></div>
 <div class="r">
 <div class="k">完全在宅の法人向け電話アポ取り</div>
 <p class="co" style="margin-top:10px;font-size:28px">Sales Link Japan</p>
