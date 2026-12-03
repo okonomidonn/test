@@ -1,7 +1,7 @@
 # Claude in Chrome に渡す指示（2026-12-03・録画面接とSales Link JapanのX・Instagram投稿）
 
 運営者のPCの Claude（Claude in Chrome が使えるセッション）で、次の「---ここから---」以下をそのまま使う。
-画像はリポジトリの marketing/sns/img/slj/b/ にある（ブランチ claude/zaito-job-site-uqgb9o を pull してから）。
+画像はリポジトリの marketing/sns/img/slj/b/ にある（ブランチ claude/zaito-job-site-uqgb9o を pull してから）。画像には「急募」の札を入れない（12/03 運営者）。
 投稿文の元は marketing/sns/2026-12-03_録画面接_SLJ.md。
 
 ---ここから---
