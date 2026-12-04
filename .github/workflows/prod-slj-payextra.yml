@@ -1,0 +1,38 @@
+name: Prod SLJ pay extra (Sales Link Japan の求人に「＋アポ1件ごとに2,000円」を入れる)
+
+# 12/04 運営者の依頼（注目の求人の時給に、アポ1件ごとの2,000円も出したい）と「本番に反映して」。
+# 本番の Sales Link Japan の求人（企業アカウント mizuki.okita@saleslinkjapan.com の求人）に、メタ _job_pay_extra を入れるだけ。ほかは変えない。
+on:
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/prod-slj-payextra.yml"
+
+jobs:
+  set:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+      - name: Set _job_pay_extra
+        run: |
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=zaito-work.com/public_html eval-file -" <<'PHP'
+          <?php
+          if ( 'zaito-work.com' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) { echo "本番ではないので中止\n"; exit( 1 ); }
+          $u = get_user_by( 'email', 'mizuki.okita@saleslinkjapan.com' );
+          if ( ! $u ) { echo "企業アカウントが見つからない\n"; exit( 1 ); }
+          $ids = get_posts( array( 'post_type' => 'job_listing', 'post_status' => 'any', 'author' => $u->ID, 'fields' => 'ids', 'posts_per_page' => -1 ) );
+          foreach ( $ids as $id ) {
+              update_post_meta( $id, '_job_pay_extra', 'アポ1件ごとに2,000円' );
+              echo "求人 {$id}（" . get_post_status( $id ) . "）: " . zaito_direct_pay_text( $id ) . " ＋" . get_post_meta( $id, '_job_pay_extra', true ) . "\n";
+          }
+          PHP
