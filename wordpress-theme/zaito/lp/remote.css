@@ -918,3 +918,9 @@ html.reco-lock,html.reco-lock body{overflow:hidden}
 @media (max-width:560px){.ft-job{margin-top:20px}}
 /* 時給に加えて出るもの（例：＋アポ1件ごとに2,000円） */
 .ft-job .pay .px,.job .pay .px,.pay .px{font-size:14px;font-weight:700;color:var(--z-navy);white-space:nowrap}
+/* ＋αが入ると狭い画面で「時給」と「求人を見る」がつぶれるので、＋αは次の行に出し、ボタンは縮めない */
+.ft-job .pay{flex-wrap:wrap;min-width:0}
+.ft-job .pay>span:first-child{white-space:nowrap}
+.ft-job .pay .px{flex-basis:100%;margin-top:2px}
+.ft-job .ft .btn{flex:none;white-space:nowrap}
+.pay .px{white-space:normal}
