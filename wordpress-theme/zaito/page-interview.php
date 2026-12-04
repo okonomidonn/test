@@ -115,21 +115,21 @@ zaito_biz_head( '動画で質問に答える' );
   <div id="s-intro">
     <div class="iv-card">
       <h1>録画面接</h1>
-      <p><?php echo esc_html( $zaito_company ); ?>からの質問に、動画で答えます。<b>全<?php echo (int) $zaito_total; ?>問<?php echo $zaito_min ? '・約' . (int) $zaito_min . '分' : ''; ?></b>です。答え終わると、応募が企業に届きます。</p>
+      <p><?php echo esc_html( $zaito_company ); ?>からの質問に、動画でお答えください。<b>全<?php echo (int) $zaito_total; ?>問<?php echo $zaito_min ? '・約' . (int) $zaito_min . '分' : ''; ?></b>です。すべての回答を送信した時点で、応募が企業に届きます。</p>
       <?php if ( $zaito_answered ) : ?><p><?php echo (int) $zaito_answered; ?>問は答え済みです。続きから始めます。</p><?php endif; ?>
       <p class="iv-co" style="margin:0"><?php echo esc_html( $zaito_job ? $zaito_job->post_title : '' ); ?></p>
     </div>
     <div class="iv-card">
-      <h2>答え方</h2>
+      <h2>録画面接の進め方</h2>
       <ul class="iv-points">
-        <li>質問は1問ずつ画面に出て、読み上げられます。</li>
-        <li>考える時間は<?php echo (int) zaito_video_think_seconds(); ?>秒、答える時間は1問<?php echo esc_html( $zaito_rng ); ?>です。早く終わったら止められます。</li>
-        <li>撮り直しは1問1回までです。最初に練習の質問が1問あります（記録されません）。</li>
+        <li>質問は1問ずつ画面に表示され、音声でも読み上げられます。</li>
+        <li>各質問に、考える時間（<?php echo (int) zaito_video_think_seconds(); ?>秒）のあと、<?php echo esc_html( $zaito_rng ); ?>でお答えください。早めに終わった場合は、途中で録画を止められます。</li>
+        <li>撮り直しは各質問1回までです。本番の前に、記録されない練習の質問が1問あります。</li>
       </ul>
-      <p class="iv-note">カメラとマイクを使います。iPhoneはSafari、AndroidはChromeで開いてください。静かで明るい場所で答えてください。通信量は1問5〜8MBほどです。</p>
-      <label class="iv-check"><input type="checkbox" id="agree">動画は<?php echo esc_html( $zaito_company ); ?>とzaitoの運営だけが見られ、応募から30日（<?php echo esc_html( zaito_video_expire_label( $zaito_app ) ); ?>）で自動で消えることを確認しました。</label>
+      <p class="iv-note">カメラとマイクのあるパソコンまたはスマートフォンでご回答いただけます。パソコンはChrome・Edge・Safari、iPhoneはSafari、AndroidはChromeをお使いください。静かで明るい場所でのご回答をおすすめします。通信量は1問あたり5〜8MBほどです。</p>
+      <label class="iv-check"><input type="checkbox" id="agree">録画した動画は<?php echo esc_html( $zaito_company ); ?>とzaito運営事務局のみが閲覧し、応募日から30日後（<?php echo esc_html( zaito_video_expire_label( $zaito_app ) ); ?>）に自動で削除されることを確認しました。</label>
       <button type="button" class="iv-btn" id="startBtn" disabled>録画面接をはじめる</button>
-      <p class="iv-note" style="margin-top:10px">あとで、マイページの「応募した求人」から続けることもできます。答え終わるまで、応募は企業に届きません。</p>
+      <p class="iv-note" style="margin-top:10px">途中でやめた場合も、マイページの「応募した求人」から続きを再開できます。すべて回答するまで、応募は企業に届きません。</p>
     </div>
   </div>
 
