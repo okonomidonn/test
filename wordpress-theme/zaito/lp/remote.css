@@ -930,3 +930,4 @@ html.reco-lock,html.reco-lock body{overflow:hidden}
   .ft-job .ft{flex-direction:column;align-items:stretch;gap:12px}
   .ft-job .ft .btn{width:100%;justify-content:center;text-align:center}
 }
+#zmy-join[hidden],#zmy-or[hidden]{display:none!important}

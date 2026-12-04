@@ -45,12 +45,12 @@ $zaito_ajax = admin_url( 'admin-ajax.php' );
 
   <section class="my-login-sec" id="zmy-guest" hidden aria-labelledby="zmy-login-t">
     <link rel="stylesheet" href="<?php echo esc_url( zaito_lp_asset( 'u064.css' ) ); ?>">
-    <div class="my-join">
+    <div class="my-join" id="zmy-join">
       <p class="my-join-h">はじめての方</p>
       <p>zaitoの登録は無料です。メールアドレスか、LINE・Googleで、30秒ほどで登録できます。</p>
       <a class="btn btn-p btn-lg" href="<?php echo esc_url( home_url( '/#signup' ) ); ?>">無料で登録する</a>
     </div>
-    <p class="my-or">登録済みの方は、こちらからログイン</p>
+    <p class="my-or" id="zmy-or">登録済みの方は、こちらからログイン</p>
     <div class="u064" id="zmy-u064">
       <div class="u064-art" aria-hidden="true"><div class="u064-env"><span class="u064-clip"><span class="u064-back"></span><span class="u064-letter"><i></i><i></i><i></i></span></span><span class="u064-front"></span><span class="u064-flap"></span><span class="u064-badge"><svg viewBox="0 0 20 20"><path d="M5 10.5l3.5 3.5L15 7"/></svg></span></div></div>
       <form class="u064-pane u064-ask" id="zmy-login" novalidate>
@@ -236,6 +236,12 @@ $zaito_ajax = admin_url( 'admin-ajax.php' );
       document.getElementById('zmy-apply-sec').hidden = false;
     } else {
       who.textContent = '';
+      // 12/04 このブラウザで登録したことがある人（zaito_member の目印がある人）には「はじめての方」の案内を出さず、ログインだけを出す。
+      if (d.registered) {
+        document.getElementById('zmy-join').hidden = true;
+        document.getElementById('zmy-or').hidden = true;
+        who.textContent = 'マイページを開くには、登録したメールアドレスに届くリンクからログインしてください。';
+      }
       if (/[?&]login=expired/.test(location.search)) {
         document.getElementById('zmy-guest-text').textContent = 'リンクの期限が切れているか、正しくありません。もう一度送ってください。';
       }
