@@ -416,7 +416,7 @@ function zaito_direct_draft_key( $me ) {
 }
 
 /** 登録済みのアドレスに、応募フォームを開くリンクを送る（本人だけが開けるように）。1分に1回まで。 */
-function zaito_direct_send_apply_link( $member, $job ) {
+function zaito_direct_send_apply_link( $member, $job, $filled = false ) {
     $key = 'zaito_apply_link_' . (int) $member;
     if ( get_transient( $key ) || zaito_lp_rate_limited( 'apply_link', 5 ) ) {
         return;
@@ -426,7 +426,7 @@ function zaito_direct_send_apply_link( $member, $job ) {
         (string) get_post_meta( $member, 'email', true ),
         '【zaito】応募フォームを開くリンク',
         '応募フォームを開く',
-        '下のボタンを押すと、「' . $job['title'] . '」（' . $job['company'] . '）の応募フォームが開きます。',
+        '下のボタンを押すと、「' . $job['title'] . '」（' . $job['company'] . '）の応募フォームが開きます。' . ( $filled ? '入力した内容が入っていますので、確かめて「応募する」を押すと応募が完了します。' : '' ),
         '応募フォームを開く',
         add_query_arg( 'next', rawurlencode( wp_make_link_relative( $job['url'] ) ), zaito_my_login_url( $member ) ),
         'ボタンは24時間有効です。',
@@ -443,13 +443,10 @@ function zaito_handle_direct_apply() {
     }
     $me = zaito_my_id();
     // まだ登録していない人は、この応募フォームで登録もする（直接掲載の求人だけ。2026-12-02 運営の判断）。
-    // 登録はあるが、このブラウザで本人と確かめられない人（zaito_member だけある）は、メールのリンクから開いてもらう。
+    // 登録済みのアドレスが入ったときは、入力内容を残して、本人だけが開けるリンクを送る（下の $known）。
     $new_email = '';
+    $known     = 0;
     if ( ! $me ) {
-        if ( zaito_remote_member_id() ) {
-            wp_safe_redirect( $back );
-            exit;
-        }
         if ( ! empty( $_POST['website'] ) ) { // ボット向けの見えない欄
             wp_safe_redirect( $back );
             exit;
@@ -536,14 +533,19 @@ function zaito_handle_direct_apply() {
             $errors[] = 'メールアドレスを正しく入力してください';
         } else {
             $known = get_posts( array( 'post_type' => 'zaito_interest', 'post_status' => 'any', 'posts_per_page' => 1, 'fields' => 'ids', 'meta_query' => array( array( 'key' => 'email', 'value' => $new_email ) ) ) );
-            if ( $known ) {
-                // 他人のアドレスで応募できないよう、登録済みのアドレスには、本人だけが開けるリンクを送る。
-                zaito_direct_send_apply_link( (int) $known[0], $job );
-                $errors[] = 'このメールアドレスは、すでにzaitoに登録されています。登録したアドレスに「応募フォームを開くリンク」を送りましたので、メールのボタンから応募してください。LINE・Googleで登録した方は、上の「LINEで続ける」「Googleで続ける」からも応募できます。';
-            }
+            // 他人のアドレスで応募できないよう、登録済みのアドレスには、本人だけが開けるリンクを送る（入力にほかの誤りがないときだけ）。
+            $known = $known ? (int) $known[0] : 0;
         }
     }
     $email = $new_email;
+    if ( ! $errors && $known ) {
+        // 12/04 入力した内容をその登録に残し、リンクから開くと入力済みのフォームが出るようにする（打ち直さなくてよい）。
+        $from_link = 1;
+        set_transient( zaito_direct_draft_key( $known ), compact( 'name_last', 'name_first', 'kana_last', 'kana_first', 'role', 'grade', 'school', 'message', 'answer', 'birth_y', 'birth_m', 'birth_d', 'pref', 'tel', 'from_link' ), DAY_IN_SECONDS );
+        zaito_direct_send_apply_link( $known, $job, true );
+        wp_safe_redirect( add_query_arg( 'link', 'sent', $back ) );
+        exit;
+    }
     if ( $errors ) {
         $tel        = $tel_in;
         $kana_last  = $kana_l_in;

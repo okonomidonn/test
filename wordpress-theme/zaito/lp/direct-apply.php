@@ -4,8 +4,8 @@
  *
  * 応募できるのは、本人確認済みのブラウザ（マイページのCookie zaito_my）。新しく登録したブラウザにも付くので、メールアドレスの確認はいらない。
  * - 本人確認済み → フォーム（氏名・ふりがな・生年月日・都道府県・電話番号・在学状況・学年・学校名・メッセージ・企業からの質問）
- * - 登録はあるが本人確認がまだ → 登録したアドレスに、このページを開くリンクを送る
- * - 未登録 → 求人の詳細ページの登録フォームへ戻す
+ * - それ以外（未登録・登録はあるがこのブラウザで本人確認がまだ）→ メールアドレスの欄つきのフォーム。
+ *   入れたアドレスが登録済みなら、入力内容を残して、登録したアドレスに「入力済みのフォームを開くリンク」を送る（他人のアドレスで応募できないように）。
  * 送信は inc/direct.php の zaito_handle_direct_apply。
  *
  * @var array $zaito_remote_job
@@ -22,8 +22,9 @@ $zaito_member = zaito_remote_member_id();
 // 登録済みのアドレスで登録し直した人など、zaito_my がないブラウザは、これまでどおり登録したアドレスに届くリンクで本人を確かめる。
 $zaito_detail = zaito_remote_url( $zaito_j['slug'] );
 
-// まだ登録していない人（$zaito_new）にも、そのまま応募フォームを出す。送ると、登録と応募が一度に済む。
-$zaito_new = ! $zaito_me && ! $zaito_member;
+// このブラウザで本人と確かめられない人（$zaito_new）にも、そのまま応募フォームを出す。送ると、登録と応募が一度に済む。
+// 12/04 登録はあるがログインしていない人にも、「メールのリンクから開いてください」で止めずにフォームを出す（運営者の判断）。
+$zaito_new = ! $zaito_me;
 if ( $zaito_me ) {
     $zaito_done = zaito_direct_find_application( $zaito_me, $zaito_j['post_id'] );
     if ( $zaito_done ) {
@@ -32,12 +33,8 @@ if ( $zaito_me ) {
     }
 }
 
-// 本人確認のリンクを送る（このページに戻ってこられるよう、マイページを経由してここへ）。
-$zaito_sent = false;
-if ( ! $zaito_me && $zaito_member && isset( $_POST['send_link'] ) && isset( $_POST['_wpnonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'zaito_apply_link' ) ) {
-    zaito_direct_send_apply_link( $zaito_member, $zaito_j );
-    $zaito_sent = true;
-}
+// 登録済みのアドレスで送った人には、「入力済みのフォームを開くリンク」を送ったことを伝える（inc/direct.php）。
+$zaito_sent = ! $zaito_me && isset( $_GET['link'] ) && 'sent' === $_GET['link'];
 
 $zaito_opts  = zaito_remote_profile_options();
 $zaito_draft = ( $zaito_me || $zaito_new ) ? get_transient( zaito_direct_draft_key( $zaito_me ) ) : false;
@@ -81,16 +78,15 @@ zaito_biz_head( '応募する：' . $zaito_j['title'] );
   <h1><?php echo esc_html( $zaito_j['title'] ); ?></h1>
   <p class="co"><?php echo esc_html( $zaito_j['company'] ); ?>　／　<?php echo esc_html( $zaito_j['pay'] ); ?></p>
 
-<?php if ( ! $zaito_me && ! $zaito_new ) : ?>
-  <?php if ( $zaito_sent ) : ?>
-    <div class="note n-ok"><span class="ms" aria-hidden="true">mark_email_read</span><div><b>メールを送りました</b><p>登録したメールアドレスに届いたリンクを押すと、応募フォームが開きます。届かないときは迷惑メールのフォルダも見てください。</p></div></div>
-  <?php else : ?>
-    <div class="note n-info"><span class="ms" aria-hidden="true">mail</span><div><b>メールのリンクから応募フォームを開いてください</b><p>企業からの返信は、メールでお知らせします。そのため応募の前に、登録したアドレスに届くリンクを押して、アドレスを確認してもらっています。パスワードはいりません。</p>
-      <form method="post"><?php wp_nonce_field( 'zaito_apply_link' ); ?><button type="submit" name="send_link" value="1" class="btn btn-p" style="margin-top:4px">応募フォームのリンクを送る</button></form></div></div>
-    <div style="max-width:420px"><?php if ( zaito_social_buttons( wp_make_link_relative( $zaito_j['url'] ), '続ける' ) ) : ?><p style="font-size:13px;color:var(--z-text-3);margin:8px 0 0">zaitoに登録したメールアドレスと同じアカウントを選んでください。</p><?php endif; ?></div>
-  <?php endif; ?>
+<?php if ( $zaito_sent ) : ?>
+  <div class="note n-ok"><span class="ms" aria-hidden="true">mark_email_read</span><div><b>確認のメールを送りました</b><p>このメールアドレスは、すでにzaitoに登録されています。メールのボタンを押すと、入力した内容が入った状態で応募フォームが開きます。「応募する」を押すと応募が完了します。届かないときは迷惑メールのフォルダも見てください。</p></div></div>
+  <script>if (typeof window.gtag === 'function') window.gtag('event', 'apply_link_sent', { job: <?php echo wp_json_encode( $zaito_j['slug'] ); ?> });</script>
 <?php else : ?>
-  <?php zaito_biz_errors(); ?>
+  <?php if ( zaito_biz_errors() ) : ?>
+  <script>if (typeof window.gtag === 'function') window.gtag('event', 'apply_form_error', { job: <?php echo wp_json_encode( $zaito_j['slug'] ); ?> });</script>
+  <?php elseif ( $zaito_me && is_array( $zaito_draft ) && ! empty( $zaito_draft['from_link'] ) ) : ?>
+  <div class="note n-ok"><span class="ms" aria-hidden="true">check_circle</span><div><b>メールアドレスを確認しました</b><p>入力した内容が入っています。内容を確かめて、いちばん下の「応募する」を押してください。</p></div></div>
+  <?php endif; ?>
   <form class="form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="zapply">
     <input type="hidden" name="action" value="zaito_direct_apply">
     <input type="hidden" name="job_id" value="<?php echo (int) $zaito_j['post_id']; ?>">

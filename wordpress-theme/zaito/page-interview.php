@@ -199,6 +199,8 @@ zaito_biz_head( '動画で質問に答える' );
   var CFG = <?php echo wp_json_encode( $zaito_cfg ); ?>;
   var PRACTICE = CFG.practice;
   function $(id) { return document.getElementById(id); }
+  // 12/04 どこで止まったかを GA4 で見るための記録（interview_start / interview_cam_ok / interview_nocam / interview_done）。
+  function track(name) { try { if (typeof window.gtag === 'function') window.gtag('event', name, {}); } catch (e) {} }
   function show(id) { ['s-intro', 's-check', 's-q', 's-done', 's-nocam'].forEach(function (x) { $(x).hidden = x !== id; }); window.scrollTo(0, 0); }
   function post(action, extra, onProgress) {
     return new Promise(function (res, rej) {
@@ -222,17 +224,17 @@ zaito_biz_head( '動画で質問に答える' );
   function startCam() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
       $('nocamWhy').textContent = 'このブラウザは、ページの中での録画に対応していません。';
-      show('s-nocam'); return;
+      track('interview_nocam'); show('s-nocam'); return;
     }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: true })
       .then(function (s) {
-        stream = s; preview(); show('s-check'); meter();
+        stream = s; preview(); show('s-check'); meter(); track('interview_cam_ok');
         var keep = false; try { keep = localStorage.getItem('zaito_iv_blur') === '1'; } catch (e) {}
         if (keep) { $('blurBg').checked = true; setBlur(true); }
       })
       .catch(function (e) {
         $('nocamWhy').textContent = e && e.name === 'NotAllowedError' ? 'カメラとマイクの使用が許可されていません。' : 'カメラかマイクが見つからないか、ほかのアプリが使っています。';
-        show('s-nocam');
+        track('interview_nocam'); show('s-nocam');
       });
   }
   // マイクの音の大きさ。カメラの確認の画面のバーと、質問の画面の右下の5本のバーの両方に出す。
@@ -335,7 +337,7 @@ zaito_biz_head( '動画で質問に答える' );
     }).then(function () { $('blurBg').disabled = false; });
   }
   $('blurBg').onchange = function () { setBlur(this.checked); };
-  $('startBtn').onclick = function () { unlockAudio(); startCam(); };
+  $('startBtn').onclick = function () { track('interview_start'); unlockAudio(); startCam(); };
   $('retryCam').onclick = startCam;
 
   /* ---- 質問の流れ ---- */
@@ -463,7 +465,7 @@ zaito_biz_head( '動画で質問に答える' );
   }
   function finish() {
     $('qSend').hidden = false; $('sendText').textContent = '応募を企業に届けています…'; $('sendBar').style.width = '100%';
-    post('zaito_video_finish', {}).then(function () { busy = false; stopCam(); show('s-done'); })
+    post('zaito_video_finish', {}).then(function () { busy = false; stopCam(); show('s-done'); track('interview_done'); })
       .catch(function (m) { $('qSend').hidden = true; err(m); $('resend').hidden = false; $('resend').onclick = finish; });
   }
   $('nextQ').onclick = function () {
