@@ -127,8 +127,8 @@ zaito_biz_head( '動画で質問に答える' );
         <li>撮り直しは各質問1回までです。本番の前に、記録されない練習の質問が1問あります。</li>
       </ul>
       <p class="iv-note">カメラとマイクのあるパソコンまたはスマートフォンでご回答いただけます。パソコンはChrome・Edge・Safari、iPhoneはSafari、AndroidはChromeをお使いください。静かで明るい場所でのご回答をおすすめします。通信量は1問あたり5〜8MBほどです。</p>
-      <label class="iv-check"><input type="checkbox" id="agree">録画した動画は<?php echo esc_html( $zaito_company ); ?>とzaito運営事務局のみが閲覧し、応募日から30日後（<?php echo esc_html( zaito_video_expire_label( $zaito_app ) ); ?>）に自動で削除されることを確認しました。</label>
-      <button type="button" class="iv-btn" id="startBtn" disabled>録画面接をはじめる</button>
+      <p class="iv-note">録画した動画は<?php echo esc_html( $zaito_company ); ?>とzaito運営事務局のみが閲覧し、応募日から30日後に自動で削除されます。</p>
+      <button type="button" class="iv-btn" id="startBtn" style="margin-top:16px">録画面接をはじめる</button>
       <p class="iv-note" style="margin-top:10px">途中でやめた場合も、マイページの「応募した求人」から続きを再開できます。すべて回答するまで、応募は企業に届きません。</p>
     </div>
   </div>
@@ -220,7 +220,6 @@ zaito_biz_head( '動画で質問に答える' );
 
   /* ---- カメラ ---- */
   var stream = null, raf = 0;
-  $('agree').onchange = function () { $('startBtn').disabled = !this.checked; };
   function startCam() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
       $('nocamWhy').textContent = 'このブラウザは、ページの中での録画に対応していません。';
