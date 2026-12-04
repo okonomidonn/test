@@ -924,3 +924,9 @@ html.reco-lock,html.reco-lock body{overflow:hidden}
 .ft-job .pay .px{flex-basis:100%;margin-top:2px}
 .ft-job .ft .btn{flex:none;white-space:nowrap}
 .pay .px{white-space:normal}
+/* 狭いスマホでは、報酬を上、「求人を見る」をその下に横いっぱいで出す（12/04 崩れの直し） */
+.ft-job .pay>span,.ft-job .pay>b{white-space:nowrap}
+@media (max-width:480px){
+  .ft-job .ft{flex-direction:column;align-items:stretch;gap:12px}
+  .ft-job .ft .btn{width:100%;justify-content:center;text-align:center}
+}
