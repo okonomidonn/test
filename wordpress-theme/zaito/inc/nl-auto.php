@@ -18,6 +18,8 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+// 12/04 運営者の指示で止めた（「絶対送らないで、やめてくれ」）。また送るときは true にする。
+define( 'ZAITO_NLA_ENABLED', false );
 define( 'ZAITO_NLA_DAILY', 40 );   // 1日に送る人数の上限
 define( 'ZAITO_NLA_EVERY', 3 );    // 同じ人に送る間隔（日）。3なら週2回ほど
 define( 'ZAITO_NLA_JOBS', 4 );     // 1通に載せる求人の数
@@ -175,6 +177,9 @@ function zaito_nla_due( $limit ) {
  * 自動配信を1回動かす。$dry が true なら送らずに、誰に何を送るかだけ返す。
  */
 function zaito_nla_run( $dry = false, $limit = ZAITO_NLA_DAILY ) {
+    if ( ! ZAITO_NLA_ENABLED && ! $dry ) {
+        return array( 'sent' => 0, 'skipped' => 0, 'failed' => 0, 'plan' => array() ); // 止めている
+    }
     $campaign = 'auto' . wp_date( 'Ymd' );
     $res      = array( 'campaign' => $campaign, 'sent' => 0, 'skipped' => 0, 'failed' => 0, 'plan' => array() );
     foreach ( zaito_nla_due( $limit ) as $id ) {

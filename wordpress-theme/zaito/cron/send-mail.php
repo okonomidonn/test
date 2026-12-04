@@ -15,6 +15,11 @@ $_SERVER['HTTP_HOST'] = 'zaito-work.com';
 define( 'WP_USE_THEMES', false );
 require dirname( __DIR__, 4 ) . '/wp-load.php';
 set_time_limit( 0 );
+// 12/04 自動配信は止めている（inc/nl-auto.php の ZAITO_NLA_ENABLED）。見本も送らない。
+if ( defined( 'ZAITO_NLA_ENABLED' ) && ! ZAITO_NLA_ENABLED ) {
+    echo "stopped (ZAITO_NLA_ENABLED=false)\n";
+    exit;
+}
 // 見本: php cron/send-mail.php --sample … 送り先になる人を数人選び、その人あての中身を info@ に見本として送る（本人には送らない）。
 if ( in_array( '--sample', $argv, true ) ) {
     $n = 0;
