@@ -73,27 +73,6 @@ $zaito_ajax = admin_url( 'admin-ajax.php' );
 
 
 
-  <section class="my-sec" id="zmy-apply-sec" hidden aria-labelledby="zmy-apply-t">
-    <h2 id="zmy-apply-t">応募に使う情報</h2>
-    <p class="my-sub">ここで直した内容が、次に応募するときのフォームに入ります。すでに送った応募の内容は変わりません。</p>
-    <form class="my-form" id="zmy-apply" novalidate>
-      <div class="my-f"><span class="lb">氏名</span><div class="my-pair"><input type="text" name="name_last" maxlength="20" autocomplete="family-name" aria-label="姓" placeholder="姓"><input type="text" name="name_first" maxlength="20" autocomplete="given-name" aria-label="名" placeholder="名"></div></div>
-      <div class="my-f"><span class="lb">ふりがな</span><div class="my-pair"><input type="text" name="kana_last" maxlength="30" aria-label="せい" placeholder="せい"><input type="text" name="kana_first" maxlength="30" aria-label="めい" placeholder="めい"></div></div>
-      <div class="my-f"><span class="lb">生年月日</span><div class="my-ymd">
-        <select name="birth_y" aria-label="生まれた年"><option value="">年</option><?php for ( $zaito_y = (int) current_time( 'Y' ) - 15; $zaito_y >= (int) current_time( 'Y' ) - 80; $zaito_y-- ) : ?><option value="<?php echo (int) $zaito_y; ?>"><?php echo (int) $zaito_y; ?>年</option><?php endfor; ?></select>
-        <select name="birth_m" aria-label="生まれた月"><option value="">月</option><?php for ( $zaito_m = 1; $zaito_m <= 12; $zaito_m++ ) : ?><option value="<?php echo (int) $zaito_m; ?>"><?php echo (int) $zaito_m; ?>月</option><?php endfor; ?></select>
-        <select name="birth_d" aria-label="生まれた日"><option value="">日</option><?php for ( $zaito_d = 1; $zaito_d <= 31; $zaito_d++ ) : ?><option value="<?php echo (int) $zaito_d; ?>"><?php echo (int) $zaito_d; ?>日</option><?php endfor; ?></select>
-      </div></div>
-      <div class="my-f"><label class="lb" for="zmy-pref">お住まいの都道府県</label><select id="zmy-pref" name="pref"><option value="">選んでください</option><?php foreach ( zaito_direct_prefectures() as $zaito_p ) : ?><option value="<?php echo esc_attr( $zaito_p ); ?>"><?php echo esc_html( $zaito_p ); ?></option><?php endforeach; ?></select></div>
-      <div class="my-f"><label class="lb" for="zmy-tel">電話番号</label><input type="tel" id="zmy-tel" name="tel" maxlength="20" autocomplete="tel" inputmode="tel" placeholder="090-1234-5678"></div>
-      <div class="my-acts">
-        <button type="submit" class="btn btn-p btn-lg">保存する</button>
-        <span class="my-ok" id="zmy-apply-saved" role="status" hidden>保存しました</span>
-      </div>
-      <p class="err" id="zmy-apply-err" role="alert"></p>
-    </form>
-  </section>
-
   <section class="my-sec" id="zmy-member" hidden aria-labelledby="zmy-pref-t">
     <h2 id="zmy-pref-t">新着メールの希望条件</h2>
     <form class="profile" id="zmy-prefs" style="margin-top:0;padding-top:0;border-top:0">
@@ -230,10 +209,8 @@ $zaito_ajax = admin_url( 'admin-ajax.php' );
         });
       }
       fillPrefs(d.prefs);
-      fillApply(d.apply || {});
       document.getElementById('zmy-mail').checked = !d.unsubscribed;
       member.hidden = false;
-      document.getElementById('zmy-apply-sec').hidden = false;
     } else {
       who.textContent = '';
       // 12/04 このブラウザで登録したことがある人（zaito_member の目印がある人）には「はじめての方」の案内を出さず、ログインだけを出す。
@@ -259,33 +236,6 @@ $zaito_ajax = admin_url( 'admin-ajax.php' );
       if (!r || !r.success) throw ((r && r.data && r.data.message) || '送信できませんでした');
       if (typeof window.gtag === 'function') window.gtag('event', 'mypage_login_link');
     }, function () { throw '送信できませんでした。通信状況を確認してください'; });
-  });
-
-  // 応募に使う情報（氏名・ふりがな・生年月日・都道府県・電話番号）。保存は inc/mypage.php の zaito_handle_my_save_apply。
-  var af = document.getElementById('zmy-apply');
-  function fillApply(a) {
-    ['name_last', 'name_first', 'kana_last', 'kana_first', 'pref', 'tel'].forEach(function (k) { af.elements[k].value = a[k] || ''; });
-    var b = (a.birthdate || '').split('-');
-    af.elements.birth_y.value = b[0] || '';
-    af.elements.birth_m.value = b[1] ? String(parseInt(b[1], 10)) : '';
-    af.elements.birth_d.value = b[2] ? String(parseInt(b[2], 10)) : '';
-  }
-  af.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var err = document.getElementById('zmy-apply-err'), ok = document.getElementById('zmy-apply-saved');
-    err.textContent = ''; ok.hidden = true;
-    var fd = new FormData(af);
-    fd.set('action', 'zaito_my_save_apply');
-    var data = {};
-    fd.forEach(function (v, k) { data[k] = v; });
-    var btn = af.querySelector('button[type=submit]');
-    btn.disabled = true;
-    post(data).then(function (r) {
-      btn.disabled = false;
-      if (!r || !r.success) { err.textContent = (r && r.data && r.data.message) || '保存できませんでした'; return; }
-      fillApply(r.data.apply || {});
-      ok.hidden = false;
-    }, function () { btn.disabled = false; err.textContent = '保存できませんでした。通信状況を確認してください'; });
   });
 
   prefs.addEventListener('submit', function (e) {
