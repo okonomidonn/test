@@ -45,17 +45,12 @@ $zaito_ajax = admin_url( 'admin-ajax.php' );
 
   <section class="my-login-sec" id="zmy-guest" hidden aria-labelledby="zmy-login-t">
     <link rel="stylesheet" href="<?php echo esc_url( zaito_lp_asset( 'u064.css' ) ); ?>">
-    <div class="my-join" id="zmy-join">
-      <p class="my-join-h">はじめての方</p>
-      <p>zaitoの登録は無料です。メールアドレスか、LINE・Googleで、30秒ほどで登録できます。</p>
-      <a class="btn btn-p btn-lg" href="<?php echo esc_url( home_url( '/#signup' ) ); ?>">無料で登録する</a>
-    </div>
-    <p class="my-or" id="zmy-or">登録済みの方は、こちらからログイン</p>
+    <div class="my-login">
     <div class="u064" id="zmy-u064">
       <div class="u064-art" aria-hidden="true"><div class="u064-env"><span class="u064-clip"><span class="u064-back"></span><span class="u064-letter"><i></i><i></i><i></i></span></span><span class="u064-front"></span><span class="u064-flap"></span><span class="u064-badge"><svg viewBox="0 0 20 20"><path d="M5 10.5l3.5 3.5L15 7"/></svg></span></div></div>
       <form class="u064-pane u064-ask" id="zmy-login" novalidate>
-        <h2 id="zmy-login-t">パスワードなしでログイン</h2>
-        <p id="zmy-guest-text">登録したメールアドレスに、ログイン用のリンクを送ります。</p>
+        <h2 id="zmy-login-t">ログイン</h2>
+        <p id="zmy-guest-text">登録したメールアドレスに、ログイン用のリンクを送ります。パスワードはいりません。</p>
         <label class="u064-box"><input type="email" id="zmy-email" required autocomplete="email" inputmode="email" placeholder="example@gmail.com" aria-label="登録したメールアドレス" aria-describedby="zmy-login-err"></label>
         <div class="hp" aria-hidden="true"><label>Webサイト<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
         <button class="u064-b" type="submit">ログインリンクを送る</button>
@@ -69,7 +64,10 @@ $zaito_ajax = admin_url( 'admin-ajax.php' );
         <button class="u064-link" type="button" tabindex="-1">別のメールアドレスで送る</button>
       </div>
     </div>
-    <div style="max-width:340px;margin:16px auto 0"><?php zaito_social_buttons( '/mypage/', 'ログイン' ); ?></div>
+    <p class="my-or2"><span>または</span></p>
+    <div class="my-social"><?php zaito_social_buttons( '/mypage/', 'ログイン' ); ?></div>
+    </div>
+    <p class="my-join2" id="zmy-join">はじめての方は、<a href="<?php echo esc_url( home_url( '/#signup' ) ); ?>">無料で登録する</a>（30秒）</p>
     <script src="<?php echo esc_url( zaito_lp_asset( 'u064.js' ) ); ?>"></script>
   </section>
 
@@ -239,7 +237,6 @@ $zaito_ajax = admin_url( 'admin-ajax.php' );
       // 12/04 このブラウザで登録したことがある人（zaito_member の目印がある人）には「はじめての方」の案内を出さず、ログインだけを出す。
       if (d.registered) {
         document.getElementById('zmy-join').hidden = true;
-        document.getElementById('zmy-or').hidden = true;
         who.textContent = 'マイページを開くには、登録したメールアドレスに届くリンクからログインしてください。';
       }
       if (/[?&]login=expired/.test(location.search)) {

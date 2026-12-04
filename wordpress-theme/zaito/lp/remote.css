@@ -931,3 +931,15 @@ html.reco-lock,html.reco-lock body{overflow:hidden}
   .ft-job .ft .btn{width:100%;justify-content:center;text-align:center}
 }
 #zmy-join[hidden],#zmy-or[hidden]{display:none!important}
+/* マイページのログイン（12/04 作り直し）：封筒の絵をやめ、1枚の枠に「メールでログイン → または → LINE・Google」をまとめる */
+.my-login{max-width:400px;margin:0 auto}
+#zmy-guest .u064{width:100%;height:290px;border-radius:12px;box-shadow:0 0 0 1px var(--z-border)}
+#zmy-guest .u064-art{display:none}
+#zmy-guest .u064-pane{top:24px;padding:0 20px 20px}
+#zmy-guest .u064 .u064-pane h2,#zmy-guest .u064 .u064-pane h3{font-size:18px;font-weight:700}
+#zmy-guest .u064-box,#zmy-guest .u064-b{border-radius:10px}
+#zmy-guest .u064-b{height:50px}
+.my-or2{display:flex;align-items:center;gap:12px;margin:16px 0;font-size:12px;color:var(--z-text-3)}
+.my-or2::before,.my-or2::after{content:"";flex:1;height:1px;background:var(--z-border)}
+.my-join2{max-width:400px;margin:20px auto 0;padding-top:16px;border-top:1px solid var(--z-border);text-align:center;font-size:14px;color:var(--z-text-2)}
+.my-join2[hidden]{display:none!important}
