@@ -126,7 +126,7 @@ zaito_biz_head( '動画で質問に答える' );
         <li>考える時間は<?php echo (int) zaito_video_think_seconds(); ?>秒、答える時間は1問<?php echo esc_html( $zaito_rng ); ?>です。早く終わったら止められます。</li>
         <li>撮り直しは1問1回までです。最初に練習の質問が1問あります（記録されません）。</li>
       </ul>
-      <p class="iv-note">静かで明るい場所で答えてください。通信量は1問5〜8MBほどです。</p>
+      <p class="iv-note">カメラとマイクを使います。iPhoneはSafari、AndroidはChromeで開いてください。静かで明るい場所で答えてください。通信量は1問5〜8MBほどです。</p>
       <label class="iv-check"><input type="checkbox" id="agree">動画は<?php echo esc_html( $zaito_company ); ?>とzaitoの運営だけが見られ、応募から30日（<?php echo esc_html( zaito_video_expire_label( $zaito_app ) ); ?>）で自動で消えることを確認しました。</label>
       <button type="button" class="iv-btn" id="startBtn" disabled>録画面接をはじめる</button>
       <p class="iv-note" style="margin-top:10px">あとで、マイページの「応募した求人」から続けることもできます。答え終わるまで、応募は企業に届きません。</p>

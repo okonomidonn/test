@@ -238,7 +238,3 @@ fieldset.fld{border:0;padding:0}
 .side-card .st-date input{height:42px;border:1px solid var(--z-border-input,#D5DAE3);border-radius:10px;padding:0 10px;font:inherit}
 .side-card .st-note{margin:8px 0 0;font-size:12px;color:var(--z-text-3);line-height:1.6}
 .side-card .st-no{color:#B42318}
-/* 応募フォーム：動画はあとからでも撮れることを強調（12/04） */
-.form .fcard .later{margin:12px 0 16px;padding:14px 16px;border-radius:10px;background:var(--z-blue-light)}
-.form .fcard .later b{display:block;font-size:16px;color:var(--z-blue)}
-.form .fcard .later span{display:block;margin-top:4px;font-size:14px;line-height:1.7;color:var(--z-text-2)}
