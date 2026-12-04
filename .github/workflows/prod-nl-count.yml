@@ -61,7 +61,17 @@ jobs:
           // 直近の配信の反応（メールから戻った人・求人の応募ページへ進んだ人・配信停止）
           $hist = get_option( 'zaito_nl_history', array() );
           $st   = get_option( 'zaito_nl_stats', array() );
-          foreach ( array_slice( is_array( $hist ) ? $hist : array(), -3 ) as $h ) {
+          // 12/04 自動配信の反応をまとめて見る（すべての配信を出し、自動と手動で合計する）
+          $tot = array( 'auto' => array( 0, 0, 0, 0 ), 'manual' => array( 0, 0, 0, 0 ) );
+          foreach ( is_array( $hist ) ? $hist : array() as $h ) {
+              $c = isset( $st[ $h['id'] ] ) ? $st[ $h['id'] ] : array( 'returns' => array(), 'clicks' => array(), 'unsub' => array() );
+              $k = ( false !== strpos( (string) $h['subject'], '（自動）' ) || ! empty( $h['auto'] ) ) ? 'auto' : 'manual';
+              $tot[ $k ][0]++; $tot[ $k ][1] += (int) $h['sent']; $tot[ $k ][2] += count( $c['returns'] ); $tot[ $k ][3] += count( $c['unsub'] );
+          }
+          foreach ( $tot as $k => $t ) echo "合計（" . ( 'auto' === $k ? '自動' : '手動' ) . "）: 配信 {$t[0]}回　送った {$t[1]}通　メールから戻った人 {$t[2]}人　配信停止 {$t[3]}人\n";
+          $all_unsub = 0; foreach ( get_posts( array( 'post_type' => 'zaito_interest', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids', 'meta_key' => 'unsubscribed' ) ) as $u ) $all_unsub++;
+          echo "配信停止した人（全体）: {$all_unsub}人\n";
+          foreach ( is_array( $hist ) ? $hist : array() as $h ) {
               $c = isset( $st[ $h['id'] ] ) ? $st[ $h['id'] ] : array( 'returns' => array(), 'clicks' => array(), 'unsub' => array() );
               echo "配信 {$h['date']}「{$h['subject']}」送った {$h['sent']}通　メールから戻った人 " . count( $c['returns'] ) . "人　応募ページへ進んだ人 " . count( $c['clicks'] ) . "人　配信停止 " . count( $c['unsub'] ) . "人\n";
           }
