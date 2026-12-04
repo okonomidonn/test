@@ -71,6 +71,7 @@ jobs:
           foreach ( $tot as $k => $t ) echo "合計（" . ( 'auto' === $k ? '自動' : '手動' ) . "）: 配信 {$t[0]}回　送った {$t[1]}通　メールから戻った人 {$t[2]}人　配信停止 {$t[3]}人\n";
           $all_unsub = 0; foreach ( get_posts( array( 'post_type' => 'zaito_interest', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids', 'meta_key' => 'unsubscribed' ) ) as $u ) $all_unsub++;
           echo "配信停止した人（全体）: {$all_unsub}人\n";
+          echo "自動配信（毎日19:30）: " . ( defined( 'ZAITO_NLA_ENABLED' ) ? ( ZAITO_NLA_ENABLED ? '動いている' : '止めている' ) : '（止める設定がまだ入っていない）' ) . "\n";
           foreach ( is_array( $hist ) ? $hist : array() as $h ) {
               $c = isset( $st[ $h['id'] ] ) ? $st[ $h['id'] ] : array( 'returns' => array(), 'clicks' => array(), 'unsub' => array() );
               echo "配信 {$h['date']}「{$h['subject']}」送った {$h['sent']}通　メールから戻った人 " . count( $c['returns'] ) . "人　応募ページへ進んだ人 " . count( $c['clicks'] ) . "人　配信停止 " . count( $c['unsub'] ) . "人\n";
