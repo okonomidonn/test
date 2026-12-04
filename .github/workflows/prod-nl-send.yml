@@ -30,10 +30,10 @@ jobs:
     timeout-minutes: 40
     env:
       MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'check' }}
-      FILE: sales/newsletter/2026-12-03_録画面接_SLJ.txt
-      FILE_OTHER: sales/newsletter/2026-12-03_録画面接_SLJ_学生ではない人.txt
+      FILE: sales/newsletter/2026-12-04_SLJ_再送.txt
+      FILE_OTHER: sales/newsletter/2026-12-04_SLJ_再送_学生ではない人.txt
       SLUGS: d523
-      NOT_BEFORE: "2026-12-03 11:55"
+      NOT_BEFORE: "2026-12-04 00:00" # 12/04 運営者「今送った方がいいのでは」（急募・2名の再送）
       # 12/04 運営者「メールを送っていない、新しく登録してくれた人にも送ってほしい」。この時刻より後に登録した人だけに送る。
       NEWER_THAN: "2026-12-03 12:00"
     steps:
