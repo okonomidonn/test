@@ -949,3 +949,19 @@ html.reco-lock,html.reco-lock body{overflow:hidden}
 #zmy-guest .my-social p{margin:12px 0 0;font-size:12px;line-height:1.7;color:var(--z-text-3)}
 #zmy-guest .u064-err:empty{display:none}
 #zmy-guest .u064 .u064-pane .u064-err{margin:10px 0 0;color:var(--ux-danger)}
+/* マイページ「応募に使う情報」（12/04）：下の希望条件のフォームと同じ見た目にそろえる */
+.my-form{max-width:560px}
+.my-form .my-f{margin:16px 0 0}
+.my-form .my-f:first-child{margin-top:4px}
+.my-form .lb{display:block;margin:0 0 6px;font-size:13px;font-weight:700;color:var(--z-text-2)}
+.my-form .my-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.my-form .my-ymd{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px}
+.my-form input,.my-form select{display:block;width:100%;height:48px;margin:0;padding:0 14px;border:0;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--z-border-input);font-family:inherit;font-size:16px;color:var(--z-navy)}
+.my-form select{-webkit-appearance:none;appearance:none;padding-right:34px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2364708A' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center}
+.my-form input::placeholder{color:var(--z-text-4)}
+.my-form input:focus,.my-form select:focus{outline:none;box-shadow:inset 0 0 0 2px var(--z-blue)}
+.my-form #zmy-tel{max-width:260px}
+.my-form #zmy-pref{max-width:260px}
+.my-form .err:empty{display:none}
+.my-form .err{margin:10px 0 0;font-size:14px;font-weight:700;color:#C8313B}
+.doc .my-sec .my-sub{margin:0 0 18px;font-size:14px;line-height:1.7;color:var(--z-text-3)}
