@@ -298,9 +298,27 @@ function zaito_handle_my_data() {
     $local = isset( $_POST['local'] ) && is_array( $_POST['local'] ) ? zaito_fav_clean( wp_unslash( $_POST['local'] ) ) : array();
     $id    = zaito_my_id();
     if ( ! $id ) {
+        $member = zaito_remote_member_id();
+        $hint   = '';
+        if ( $member ) {
+            // 登録したアドレスを思い出せるよう、先頭2文字とドメインだけ見せる（例: ju•••@gmail.com）。
+            $mail = (string) get_post_meta( $member, 'email', true );
+            if ( false !== strpos( $mail, '@' ) ) {
+                list( $local_part, $domain ) = explode( '@', $mail, 2 );
+                $hint = mb_substr( $local_part, 0, 2 ) . '•••@' . $domain;
+            }
+        } elseif ( ! empty( $_COOKIE['zaito_m'] ) || ! empty( $_COOKIE['zaito_member'] ) ) {
+            // 12/04 「登録済み」の目印（zaito_m）だけが残り、登録を確かめられないブラウザ（登録が消された・署名が合わない）。
+            // 目印が残ったままだとトップは「登録済みです」と出して登録フォームを出さず、マイページはログインを出すので、行き止まりになる。
+            // 目印を消して、トップで登録し直せるようにする（zaito_remote_go と同じ扱い）。
+            $opts = array( 'expires' => time() - HOUR_IN_SECONDS, 'path' => '/', 'secure' => is_ssl(), 'samesite' => 'Lax' );
+            setcookie( 'zaito_m', '', $opts );
+            setcookie( 'zaito_member', '', $opts + array( 'httponly' => true ) );
+        }
         wp_send_json_success( array(
             'state'     => 'guest',
-            'registered' => (bool) zaito_remote_member_id(),
+            'registered' => (bool) $member,
+            'hint'      => $hint,
             'favorites' => array_values( array_filter( array_map( 'zaito_my_job_summary', $local ) ) ),
         ) );
     }

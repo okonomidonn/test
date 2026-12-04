@@ -32,17 +32,6 @@ $zaito_ajax = admin_url( 'admin-ajax.php' );
     <a class="btn btn-g" href="#zmy-pref-t">入力する</a>
   </div>
 
-  <section class="my-sec" id="zmy-apps-sec" hidden aria-labelledby="zmy-apps-t">
-    <h2 id="zmy-apps-t">応募した求人</h2>
-    <ul class="my-favs" id="zmy-apps"></ul>
-  </section>
-
-  <section class="my-sec" aria-labelledby="zmy-fav-t">
-    <h2 id="zmy-fav-t">保存した求人</h2>
-    <ul class="my-favs" id="zmy-favs"></ul>
-    <p class="my-empty" id="zmy-empty" hidden>保存した求人はまだありません。<a href="<?php echo esc_url( home_url( '/' ) ); ?>">求人を探す</a></p>
-  </section>
-
   <section class="my-login-sec" id="zmy-guest" hidden aria-labelledby="zmy-login-t">
     <link rel="stylesheet" href="<?php echo esc_url( zaito_lp_asset( 'u064.css' ) ); ?>">
     <div class="my-signin">
@@ -70,6 +59,19 @@ $zaito_ajax = admin_url( 'admin-ajax.php' );
     <p class="my-join2" id="zmy-join">はじめての方は、<a href="<?php echo esc_url( home_url( '/#signup' ) ); ?>">無料で登録する</a>（30秒）</p>
     <script src="<?php echo esc_url( zaito_lp_asset( 'u064.js' ) ); ?>"></script>
   </section>
+
+  <section class="my-sec" id="zmy-apps-sec" hidden aria-labelledby="zmy-apps-t">
+    <h2 id="zmy-apps-t">応募した求人</h2>
+    <ul class="my-favs" id="zmy-apps"></ul>
+  </section>
+
+  <section class="my-sec" aria-labelledby="zmy-fav-t">
+    <h2 id="zmy-fav-t">保存した求人</h2>
+    <ul class="my-favs" id="zmy-favs"></ul>
+    <p class="my-empty" id="zmy-empty" hidden>保存した求人はまだありません。<a href="<?php echo esc_url( home_url( '/' ) ); ?>">求人を探す</a></p>
+  </section>
+
+
 
   <section class="my-sec" id="zmy-apply-sec" hidden aria-labelledby="zmy-apply-t">
     <h2 id="zmy-apply-t">応募に使う情報</h2>
@@ -237,11 +239,14 @@ $zaito_ajax = admin_url( 'admin-ajax.php' );
       // 12/04 このブラウザで登録したことがある人（zaito_member の目印がある人）には「はじめての方」の案内を出さず、ログインだけを出す。
       if (d.registered) {
         document.getElementById('zmy-join').hidden = true;
-        who.textContent = 'マイページを開くには、登録したメールアドレスに届くリンクからログインしてください。';
+        who.textContent = 'マイページを開くには、登録したメールアドレス' + (d.hint ? '（' + d.hint + '）' : '') + 'に届くリンクからログインしてください。';
       }
       if (/[?&]login=expired/.test(location.search)) {
         document.getElementById('zmy-guest-text').textContent = 'リンクの期限が切れているか、正しくありません。もう一度送ってください。';
       }
+      // ログインしていないときの保存は、このブラウザだけのもの（ログインすると登録に移る）。
+      document.getElementById('zmy-fav-t').textContent = 'このブラウザに保存した求人';
+      if (!d.favorites.length) document.getElementById('zmy-fav-t').closest('section').hidden = true;
       guest.hidden = false;
     }
   }).catch(function () {
