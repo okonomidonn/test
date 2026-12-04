@@ -355,6 +355,7 @@ function zaito_staging_slj_seed() {
 			'この仕事に応募した理由を教えてください。',
 		),
 		'_job_video_seconds'      => array( 60, 45, 30, 20, 60 ),
+		'_job_pay_extra'          => 'アポ1件ごとに2,000円',
 	) as $k => $v ) {
 		update_post_meta( $jid, $k, $v );
 	}

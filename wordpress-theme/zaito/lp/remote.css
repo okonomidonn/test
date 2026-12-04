@@ -916,3 +916,5 @@ html.reco-lock,html.reco-lock body{overflow:hidden}
 .h1-kyu{display:inline-block;margin-right:8px;padding:0 7px;border:1.5px solid #D92D20;border-radius:4px;color:#D92D20;font-size:13px;font-weight:700;line-height:1.6;vertical-align:4px}
 .ft-job .nw{white-space:nowrap}
 @media (max-width:560px){.ft-job{margin-top:20px}}
+/* 時給に加えて出るもの（例：＋アポ1件ごとに2,000円） */
+.ft-job .pay .px,.job .pay .px,.pay .px{font-size:14px;font-weight:700;color:var(--z-navy);white-space:nowrap}

@@ -232,6 +232,7 @@ $zaito_card = function ( $j ) {
             <?php else : ?>
               <span class="none">報酬は募集ページで確認</span>
             <?php endif; ?>
+            <?php if ( ! empty( $j['pay_extra'] ) ) : ?><span class="px">＋<?php echo esc_html( $j['pay_extra'] ); ?></span><?php endif; ?>
             <?php if ( ! empty( $j['contract'] ) ) : ?><span class="kt"><?php echo esc_html( preg_replace( '/（.*$/u', '', $j['contract'] ) ); ?></span><?php endif; ?>
           </div>
           <p class="meta"><?php echo esc_html( date_i18n( 'n月j日', strtotime( $listed ) ) ); ?>に掲載</p>
@@ -347,7 +348,7 @@ if ( ! $zaito_cond ) :
       <p class="co"><?php echo esc_html( $zaito_fj['company'] . ( ! empty( $zaito_fj['contract'] ) ? '・' . $zaito_fj['contract'] : '' ) ); ?></p>
       <?php if ( $zaito_fvq ) : ?><p class="pt"><span class="tg">録画面接</span>応募から面接まで、<span class="nw">スマホで約<?php echo (int) zaito_video_total_minutes( $zaito_fj['post_id'] ); ?>分</span></p><?php endif; ?>
       <div class="ft">
-        <p class="pay"><?php echo $zaito_fp ? '<span>' . esc_html( $zaito_fp[0] ) . '</span><b>' . esc_html( $zaito_fp[1] ) . '</b><span>' . esc_html( $zaito_fp[2] ) . '</span>' : '<b>' . esc_html( $zaito_fj['pay'] ) . '</b>'; ?></p>
+        <p class="pay"><?php echo $zaito_fp ? '<span>' . esc_html( $zaito_fp[0] ) . '</span><b>' . esc_html( $zaito_fp[1] ) . '</b><span>' . esc_html( $zaito_fp[2] ) . '</span>' : '<b>' . esc_html( $zaito_fj['pay'] ) . '</b>'; ?><?php if ( ! empty( $zaito_fj['pay_extra'] ) ) : ?><span class="px">＋<?php echo esc_html( $zaito_fj['pay_extra'] ); ?></span><?php endif; ?></p>
         <a class="btn btn-p" href="<?php echo esc_url( zaito_remote_url( $zaito_fj['slug'] ) ); ?>">求人を見る</a>
       </div>
     </section>

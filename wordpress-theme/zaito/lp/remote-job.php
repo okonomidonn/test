@@ -47,7 +47,7 @@ $zaito_desc  = $zaito_j['company'] . 'の「' . $zaito_j['title'] . '」。' . $
 
 $zaito_facts = array(
     array( 'home', '在宅の条件', $zaito_j['remote'], '' ),
-    array( 'payments', '報酬', $zaito_j['pay'] ? $zaito_j['pay'] : '元のページで確認してください', '' ),
+    array( 'payments', '報酬', $zaito_j['pay'] ? $zaito_j['pay'] . ( ! empty( $zaito_j['pay_extra'] ) ? '＋' . $zaito_j['pay_extra'] : '' ) : '元のページで確認してください', '' ),
     array( 'schedule', '稼働条件', $zaito_j['hours'] ? $zaito_j['hours'] : '元のページで確認してください', '' ),
     array( 'school', '対象', $zaito_j['target'], '' ),
     array( 'description', '契約の形', ! empty( $zaito_j['contract'] ) ? $zaito_j['contract'] : '募集ページで確認してください', '' ),
@@ -145,7 +145,7 @@ zaito_remote_head( $zaito_title, $zaito_desc, zaito_remote_url( $zaito_j['slug']
         <dl class="facts" style="margin-top:12px">
           <div><dt>募集している会社</dt><dd><?php echo esc_html( $zaito_j['company'] ); ?></dd></div>
           <div><dt>雇用形態</dt><dd><?php echo esc_html( $zaito_j['contract'] ); ?></dd></div>
-          <div><dt>報酬</dt><dd><?php echo esc_html( $zaito_j['pay'] ); ?></dd></div>
+          <div><dt>報酬</dt><dd><?php echo esc_html( $zaito_j['pay'] . ( ! empty( $zaito_j['pay_extra'] ) ? '＋' . $zaito_j['pay_extra'] : '' ) ); ?></dd></div>
           <?php foreach ( $zaito_j['conditions'] as $zaito_ck => $zaito_cv ) : ?>
             <div><dt><?php echo esc_html( $zaito_ck ); ?></dt><dd style="font-weight:400"><?php echo esc_html( $zaito_cv ); ?></dd></div>
           <?php endforeach; ?>
@@ -205,7 +205,7 @@ zaito_remote_head( $zaito_title, $zaito_desc, zaito_remote_url( $zaito_j['slug']
 
     <aside class="side">
       <div class="apply" id="apply">
-        <div class="pay">報酬<b><?php echo esc_html( $zaito_j['pay'] ? $zaito_j['pay'] : '元のページで確認' ); ?></b></div>
+        <div class="pay">報酬<b><?php echo esc_html( $zaito_j['pay'] ? $zaito_j['pay'] : '元のページで確認' ); ?></b><?php if ( ! empty( $zaito_j['pay_extra'] ) ) : ?><span class="px">＋<?php echo esc_html( $zaito_j['pay_extra'] ); ?></span><?php endif; ?></div>
         <?php if ( $zaito_closed ) : ?>
           <span class="btn btn-g btn-lg" aria-disabled="true">募集は終了しました</span>
           <p class="cap"><a href="<?php echo esc_url( zaito_remote_url() ); ?>">ほかの完全在宅の求人を見る</a></p>

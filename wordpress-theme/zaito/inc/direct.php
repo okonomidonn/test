@@ -192,6 +192,8 @@ function zaito_direct_job_array( $p ) {
         'summary'  => (string) get_post_meta( $p->ID, '_job_summary', true ),
         'remote'   => '完全在宅（面接・初日・研修・会議も含めて出社なし）',
         'pay'      => zaito_direct_pay_text( $p->ID ),
+        // 時給に加えて出るもの（例：アポ1件ごとに2,000円）。運営が求人のメタ _job_pay_extra に入れる。
+        'pay_extra' => (string) get_post_meta( $p->ID, '_job_pay_extra', true ),
         'hours'    => (string) get_post_meta( $p->ID, '_job_hours', true ),
         'target'   => (string) get_post_meta( $p->ID, '_job_target_text', true ),
         'contract' => (string) get_post_meta( $p->ID, '_job_employment_type', true ),
