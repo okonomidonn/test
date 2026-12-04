@@ -45,7 +45,7 @@ $zaito_ajax = admin_url( 'admin-ajax.php' );
 
   <section class="my-login-sec" id="zmy-guest" hidden aria-labelledby="zmy-login-t">
     <link rel="stylesheet" href="<?php echo esc_url( zaito_lp_asset( 'u064.css' ) ); ?>">
-    <div class="my-login">
+    <div class="my-signin">
     <div class="u064" id="zmy-u064">
       <div class="u064-art" aria-hidden="true"><div class="u064-env"><span class="u064-clip"><span class="u064-back"></span><span class="u064-letter"><i></i><i></i><i></i></span></span><span class="u064-front"></span><span class="u064-flap"></span><span class="u064-badge"><svg viewBox="0 0 20 20"><path d="M5 10.5l3.5 3.5L15 7"/></svg></span></div></div>
       <form class="u064-pane u064-ask" id="zmy-login" novalidate>
