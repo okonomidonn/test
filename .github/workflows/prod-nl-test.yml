@@ -1,5 +1,5 @@
 name: Newsletter test (新着メールの試しの1通を info@ にだけ送る)
-# 2026-12-03 試し送信（学生向けと、学生ではない人向けの2通ずつ）
+# 2026-12-04 試し送信（再送の文面・件名は本番と同じ。学生向けと、学生ではない人向けの2通ずつ）
 # TARGET のサーバー（staging か production）から、sales/newsletter/ の文面で、新着メールと同じ形の試しの1通を info@zaito-work.com にだけ送る。
 # 登録者には送らない。リンクは本番の求人ページ（計測の配信IDは test）。
 on:
@@ -14,9 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      FILE: sales/newsletter/2026-12-03_録画面接_SLJ.txt
+      FILE: sales/newsletter/2026-12-04_SLJ_再送.txt
       SLUGS: d523
-      FILE_OTHER: sales/newsletter/2026-12-03_録画面接_SLJ_学生ではない人.txt
+      FILE_OTHER: sales/newsletter/2026-12-04_SLJ_再送_学生ではない人.txt
+      SAME_SUBJECT: "1" # 12/04 運営者「件名も本番と揃えて」。件名に【テスト…】を付けない
       TARGET: production # 12/03 運営者の依頼で、本番から運営者のGmail（運営へのお知らせ先）にも送る
     steps:
       - name: Checkout
@@ -44,7 +45,8 @@ jobs:
           for label, f in (('学生向け', os.environ['FILE']), ('学生ではない人向け', os.environ['FILE_OTHER'])):
               t = open(f, encoding='utf-8').read().strip().split('\n')
               assert t[0].startswith('件名: ')
-              mails.append({'subject': '【テスト ' + stamp + '・' + label + '】' + t[0][len('件名: '):], 'intro': '\n'.join(t[1:]).strip()})
+              subj = t[0][len('件名: '):] if os.environ.get('SAME_SUBJECT') == '1' else '【テスト ' + stamp + '・' + label + '】' + t[0][len('件名: '):]
+              mails.append({'subject': subj, 'intro': '\n'.join(t[1:]).strip(), 'label': label})
           slugs = os.environ['SLUGS'].split(',')
           php = '<?php' + fns + """
           $mails = json_decode( %s, true );
@@ -57,7 +59,7 @@ jobs:
               add_action( 'phpmailer_init', $alt );
               foreach ( $to_list as $to ) {
                   $r = wp_mail( $to, $m['subject'], str_replace( '{UNSUB}', esc_url( home_url( '/' ) ), $html ), array( 'From: zaito <info@zaito-work.com>', 'Content-Type: text/html; charset=UTF-8' ) );
-                  echo ( $r ? '送信した：' : '送れなかった：' ) . ( 'info@zaito-work.com' === $to ? 'info@' : 'Gmail' ) . '　' . $m['subject'] . "\\n";
+                  echo ( $r ? '送信した：' : '送れなかった：' ) . ( 'info@zaito-work.com' === $to ? 'info@' : 'Gmail' ) . '　' . $m['label'] . '　' . $m['subject'] . "\\n";
               }
               remove_action( 'phpmailer_init', $alt );
           }
