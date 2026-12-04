@@ -175,12 +175,13 @@ zaito_biz_head( '応募する：' . $zaito_j['title'] );
 
     <?php if ( ! empty( $zaito_j['video_q'] ) ) : ?>
       <div class="fcard">
-        <h2>応募のあとに、動画で質問に答えます</h2>
-        <p>「応募に進む」を押すと、<?php echo esc_html( $zaito_j['company'] ); ?>からの質問<?php echo count( $zaito_j['video_q'] ); ?>問に、この画面の続きで動画で答えます（答える時間は1問<?php echo esc_html( zaito_video_seconds_label( $zaito_j['post_id'] ) ); ?>・全部で約<?php echo (int) zaito_video_total_minutes( $zaito_j['post_id'] ); ?>分）。質問は、録画の直前に1問ずつ出ます。最初に練習の質問があり、撮り直しも1問につき1回できます。</p>
+        <h2>応募したあとに、動画で質問に答えます</h2>
+        <div class="later"><b>動画はあとからでも撮れます</b><span>応募したあと、その場で撮らなくても、マイページの「応募した求人」からあとで撮れます。動画を送った時点で、応募が企業に届きます。</span></div>
+        <p>「応募する」を押すと、続けて<?php echo esc_html( $zaito_j['company'] ); ?>からの質問<?php echo count( $zaito_j['video_q'] ); ?>問に動画で答えます（答える時間は1問<?php echo esc_html( zaito_video_seconds_label( $zaito_j['post_id'] ) ); ?>・全部で約<?php echo (int) zaito_video_total_minutes( $zaito_j['post_id'] ); ?>分）。質問は、録画の直前に1問ずつ出ます。最初に練習の質問があり、撮り直しも1問につき1回できます。</p>
         <p>カメラとマイクを使います。iPhoneはSafari、AndroidはChromeで開いてください。動画は応募先の企業とzaitoの運営だけが見られ、応募から30日で自動で消えます。動画を送り終えるまで、応募は企業に届きません。</p>
       </div>
     <?php endif; ?>
-    <button type="submit" class="btn btn-p btn-lg"><?php echo empty( $zaito_j['video_q'] ) ? '応募する' : '応募に進む（このあと動画で答えます）'; ?></button>
+    <button type="submit" class="btn btn-p btn-lg">応募する</button>
     <p class="legal">応募すると、<a href="<?php echo esc_url( home_url( '/terms/' ) ); ?>">利用規約</a>と<a href="<?php echo esc_url( home_url( '/privacy/' ) ); ?>">プライバシーポリシー</a>に同意したものとし、入力した内容が<?php echo esc_html( $zaito_j['company'] ); ?>に送られます。</p>
   </form>
   <script>
