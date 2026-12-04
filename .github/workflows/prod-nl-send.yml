@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "check（確かめるだけ）か send（送る）"
+        description: "check（確かめるだけ）/ send（送る）/ newcomers_check・newcomers（12時の配信のあとに登録した人だけ）"
         required: true
         default: check
   push:
@@ -34,6 +34,8 @@ jobs:
       FILE_OTHER: sales/newsletter/2026-12-03_録画面接_SLJ_学生ではない人.txt
       SLUGS: d523
       NOT_BEFORE: "2026-12-03 11:55"
+      # 12/04 運営者「メールを送っていない、新しく登録してくれた人にも送ってほしい」。この時刻より後に登録した人だけに送る。
+      NEWER_THAN: "2026-12-03 12:00"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -63,6 +65,7 @@ jobs:
               'intro_other': intro_other,
               'slugs': os.environ['SLUGS'].split(','),
               'not_before': os.environ['NOT_BEFORE'],
+              'newer_than': os.environ['NEWER_THAN'],
           }
           b64 = base64.b64encode(json.dumps(data, ensure_ascii=False).encode()).decode()
           open('/tmp/data.b64', 'w').write(b64)
@@ -88,19 +91,28 @@ jobs:
           }
 
           $to = zaito_nl_recipients();
+          $newcomers = in_array( $d['mode'], array( 'newcomers', 'newcomers_check' ), true );
+          if ( $newcomers ) {
+              // 12時の配信のあとに登録した人で、まだこの配信を受け取っていない人だけ。
+              $to = array_values( array_filter( $to, function ( $id ) use ( $d ) {
+                  return get_post_field( 'post_date', $id ) > $d['newer_than'] && ! get_post_meta( $id, 'nl_slj_video_sent', true );
+              } ) );
+              echo "（{$d['newer_than']} より後に登録した人だけ）\n";
+          }
           $k  = array( 'student' => 0, 'other' => 0, 'hs' => 0 );
           foreach ( $to as $id ) $k[ zaito_nl_member_kind( $id ) ]++;
           echo "送り先: " . count( $to ) . "人（学生・不明 {$k['student']} / 学生ではない人 {$k['other']} / 高校生 {$k['hs']}。高校生には学生向けの文）\n";
 
           $history = get_option( 'zaito_nl_history', array() );
           foreach ( is_array( $history ) ? $history : array() as $h ) {
-              if ( isset( $h['subject'] ) && $h['subject'] === $subject ) { echo "同じ件名の配信が {$h['date']} に送られている（{$h['sent']}通）ので送らない\n"; exit( 0 ); }
+              if ( ! $newcomers && isset( $h['subject'] ) && $h['subject'] === $subject ) { echo "同じ件名の配信が {$h['date']} に送られている（{$h['sent']}通）ので送らない\n"; exit( 0 ); }
           }
+          if ( $newcomers && ! $to ) { echo "新しく登録した人で、まだ受け取っていない人はいない\n"; exit( 0 ); }
           if ( is_array( get_option( 'zaito_nl_campaign' ) ) ) { echo "送信中の配信が残っているので送らない（管理画面で確かめる）\n"; exit( 1 ); }
 
           $now = current_time( 'Y-m-d H:i' );
           echo "いま（日本時間）: {$now}\n";
-          if ( 'send' !== $d['mode'] ) { echo "確かめるだけ（MODE=check）。送っていない\n"; exit( 0 ); }
+          if ( ! in_array( $d['mode'], array( 'send', 'newcomers' ), true ) ) { echo "確かめるだけ（MODE={$d['mode']}）。送っていない\n"; exit( 0 ); }
           if ( $now < $d['not_before'] ) { echo "{$d['not_before']} より前なので送らない\n"; exit( 1 ); }
 
           update_option( 'zaito_nl_campaign', array(
@@ -124,6 +136,7 @@ jobs:
               if ( $r['done'] ) break;
               sleep( 2 );
           }
+          foreach ( $to as $id ) update_post_meta( $id, 'nl_slj_video_sent', current_time( 'Y-m-d H:i' ) ); // 2回送らないための印
           echo "終わり: " . current_time( 'H:i' ) . "\n";
           PHP
           sed -i 's/^          //' /tmp/send.php
