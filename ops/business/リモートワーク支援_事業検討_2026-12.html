@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>リモートワーク支援 事業検討</title>
+<meta name="claude:search" content="在宅の学生人材を使う小さな会社向けに、リモートワーク支援サービスの競合と空白を調べた事業検討の資料。採用から定着までの流れのどこを既存サービスが受け持っているかの図、5つのサービス案の比較、国内外約50サービスの料金と客層の表、公的調査の数字をまとめている。白地に紺と青のビジネスレポート。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 事業の判断のための社内レポート。結論が先、表は正確に
+   IDEA zaitoの営業資料と同じ紙面。白地に紺の文字、青は「おすすめ」と「すき間」だけに使う
+   PICTURE 募集→定着の6段階に、既存サービスが受け持つ範囲を帯で描いた地図。採用後が空いていて、そこに案Aが入る
+   COLOUR 白 / 紺 #0B1530 / 青 #3D5AFE / 薄い青 #EEF1FF。夜は紺地に淡い青
+   TYPE Noto Sans JP 900 の見出し + Outfit の数字
+   LAYOUT 上：結論と数字、全幅の地図。下：760pxの読み物と全幅の表。スマホは1列 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0B1530);--ink:light-dark(#0B1530,#EEF1FF);--tx:light-dark(#3A4563,#C9D1EA);--sub:light-dark(#6B7590,#9AA6C8);--blue:light-dark(#3D5AFE,#8FA2FF);--bl:light-dark(#EEF1FF,#1A2A5C);--sf:light-dark(#F6F7FA,#111E40);--line:light-dark(#E6E9F0,#24345F);--bar:light-dark(#CBD3E6,#33467A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.75 "Noto Sans JP",system-ui,sans-serif;font-feature-settings:"palt";overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.w{max-width:1240px;margin:0 auto}
+.r{max-width:820px}
+h1,h2,h3{color:var(--ink);font-weight:900;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.2;margin:.2em 0 .35em}
+h2{font-size:clamp(23px,2.6vw,30px);line-height:1.35;margin:0 0 .6em}
+h3{font-size:18px;line-height:1.5;margin:1.4em 0 .4em}
+p{margin:.5em 0}
+a{color:var(--blue)}
+.meta{font-size:14px;color:var(--sub);margin:0}
+.lead{font-size:18px;color:var(--ink);max-width:46em}
+.num{font-family:Outfit,"Noto Sans JP",sans-serif;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:0;margin:28px 0 8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.kpi{padding:16px 20px 16px 0}
+.kpi .num{font-size:clamp(28px,3.4vw,38px);line-height:1.1;display:block}
+.kpi span{font-size:14px;color:var(--tx)}
+.kpi.hi .num{color:var(--blue)}
+nav.toc{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:0 max(5vw,16px)}
+nav.toc div{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:0 auto}
+nav.toc a{flex:none;padding:12px 12px;font-size:14px;color:var(--tx);text-decoration:none;white-space:nowrap}
+nav.toc a:hover,nav.toc a:focus-visible{color:var(--blue)}
+@media(max-width:900px){nav.toc{position:static}}
+/* map */
+.map{margin-top:24px;border:1px solid var(--line);border-radius:12px;padding:20px clamp(12px,2vw,24px) 16px}
+.map h3{margin:0 0 4px}
+.mrow{display:grid;grid-template-columns:12em repeat(6,minmax(0,1fr));align-items:center;gap:0 4px;padding:7px 0;border-top:1px solid var(--line)}
+.mrow.head{border-top:0;font-size:13px;color:var(--sub);font-weight:700;padding-bottom:4px}
+.mrow.head b{text-align:center;font-weight:700}
+.mrow .lab{font-size:14px;color:var(--ink);font-weight:700;line-height:1.4;padding-right:8px}
+.mrow .lab small{display:block;font-weight:400;color:var(--sub);font-size:13px}
+.seg{height:30px;border-radius:6px;background:var(--bar);color:var(--ink);font-size:13px;display:flex;align-items:center;padding:0 8px;white-space:nowrap;overflow:hidden}
+.seg.z{background:var(--ink);color:var(--bg)}
+.seg.a{background:var(--blue);color:#fff;font-weight:700}
+.gapcol{grid-row:1;height:30px;border:2px dashed var(--blue);border-radius:6px;background:var(--bl);color:var(--blue);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.3}
+.note{font-size:13px;color:var(--sub);margin:10px 0 0}
+@media(max-width:640px){.mrow{grid-template-columns:repeat(6,minmax(0,1fr))}.mrow .lab{grid-column:1/-1;padding:0 0 4px}.mrow.head .lab{display:none}.mrow.head b{font-size:12px;line-height:1.3}.seg{font-size:12px;padding:0 5px;height:22px}.seg:not(.z):not(.a){font-size:0}.gapcol{height:26px;font-size:12px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{padding:12px 12px 12px 0}}
+/* recommendation */
+.rec{background:var(--bl);border-radius:14px;padding:clamp(20px,3vw,36px);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,48px)}
+.rec h2{color:var(--ink)}
+.tag{display:inline-block;background:var(--blue);color:#fff;font-size:13px;font-weight:700;border-radius:999px;padding:2px 12px}
+.price{display:flex;flex-wrap:wrap;gap:8px 24px;margin:14px 0}
+.price div{font-size:14px}
+.price .num{font-size:30px;display:block;line-height:1.2}
+ol.why{margin:0;padding-left:1.4em}
+ol.why li{margin:0 0 10px}
+ol.why b{color:var(--ink)}
+@media(max-width:760px){.rec{grid-template-columns:minmax(0,1fr)}}
+/* ideas */
+.ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22em),1fr));gap:16px;margin-top:16px}
+.idea{border:1px solid var(--line);border-radius:12px;padding:18px 20px;background:var(--bg)}
+.idea.best{border:2px solid var(--blue)}
+.idea h3{margin:0 0 6px;font-size:18px}
+.idea dl{margin:0;font-size:15px}
+.idea dt{font-weight:700;color:var(--ink);font-size:13px;margin-top:10px}
+.idea dd{margin:0}
+.k{font-family:Outfit,sans-serif;font-weight:700;color:var(--blue);margin-right:6px}
+/* tables */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.6}
+th,td{text-align:left;vertical-align:top;padding:10px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--ink);font-size:13px;font-weight:700;background:var(--sf);white-space:nowrap}
+td:first-child{color:var(--ink);font-weight:700}
+td.c{text-align:center;font-size:17px;color:var(--ink)}
+.cmp td.c:nth-child(2),.cmp th:nth-child(2){background:var(--bl)}
+td a{overflow-wrap:anywhere;font-size:13px}
+details{border:1px solid var(--line);border-radius:12px;margin:12px 0;background:var(--bg)}
+summary{cursor:pointer;padding:14px 18px;font-weight:700;color:var(--ink);font-size:16px;list-style-position:inside}
+summary span{font-weight:400;color:var(--sub);font-size:14px;margin-left:8px}
+details[open] summary{border-bottom:1px solid var(--line)}
+details .scroll{padding:0 8px 8px}
+.alt{background:var(--sf)}
+/* stats */
+.bars{margin:14px 0 4px}
+.brow{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.5em;align-items:center;gap:10px;padding:5px 0}
+.brow span{font-size:14px;color:var(--ink)}
+.btrack{height:22px;background:var(--line);border-radius:4px;overflow:hidden}
+.bfill{height:100%;background:var(--bar)}
+.brow.hi .bfill{background:var(--blue)}
+.brow .num{text-align:right;font-size:17px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+ul.plain{padding-left:1.2em;margin:.4em 0}
+ul.plain li{margin:.35em 0}
+.src{font-size:13px;color:var(--sub);overflow-wrap:anywhere}
+.callout{border-left:3px solid var(--blue);padding:4px 0 4px 16px;margin:16px 0;color:var(--ink)}
+footer{font-size:13px;color:var(--sub);border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--sub);font-weight:400;font-size:12px}.stack td:first-child{padding-inline-start:0;font-size:15px}.stack td:first-child::before{display:none}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band" style="padding-bottom:20px">
+<div class="w">
+<p class="meta">zaito リモートワーク支援 事業検討 ・ 2026年12月8日 ・ 調査と提案まで（まだ何も作らず、外部にも連絡していない）</p>
+<h1>小さな会社が在宅の学生を「採ったあと」は、<br>どのサービスも受け持っていない</h1>
+<p class="lead">競合の求人サイトや面接ツールは採用までで、勤怠やマニュアルのツールは大きな会社向けです。そこで、最初の一手は<b>案A「在宅インターン立ち上げパック（採用後90日）」</b>をおすすめします。今の成果報酬（採用1名3万円）とセットで売れ、ソフトを作らずに試せます。</p>
+<div class="kpis">
+<div class="kpi"><b class="num">約18%</b><span>従業員29人以下で在宅勤務をしている会社</span></div>
+<div class="kpi"><b class="num">95%</b><span>未導入の小さな会社のうち「導入予定なし」</span></div>
+<div class="kpi"><b class="num">10〜51人</b><span>見える化・勤怠ツールの最低人数（F-Chair+、TeamSpirit）</span></div>
+<div class="kpi hi"><b class="num">1名 2万円</b><span>案Aの料金案（90日）。成果報酬と合わせて5万円</span></div>
+</div>
+
+<div class="map" aria-label="採用から定着までの段階ごとの既存サービスの範囲">
+<h3>採用から定着まで、どこを誰が受け持っているか</h3>
+<p class="meta" style="margin-bottom:10px">帯は、各サービスが主に受け持つ段階（見立て）。点線の枠は、小さな会社向けに受け持つサービスがない段階。</p>
+<div id="map"></div>
+<p class="note">「採ったあと」（初週の教え方・日々の進み具合・定着）を、学生数人の会社に合う値段と形で受け持つサービスは、今回の調査では見つからなかった。</p>
+</div>
+</div>
+</header>
+
+<nav class="toc" aria-label="目次"><div>
+<a href="#rec">おすすめ</a><a href="#ideas">5つの案</a><a href="#gap">すき間</a><a href="#market">市場</a><a href="#comp">競合</a><a href="#law">法律</a><a href="#next">次の一歩</a><a href="#notes">注意</a>
+</div></nav>
+
+<section class="band" id="rec"><div class="w">
+<div class="rec">
+<div>
+<span class="tag">おすすめ</span>
+<h2 style="margin-top:12px">案A：在宅インターン立ち上げパック（採用後90日）</h2>
+<p>zaito経由で採用が決まった会社に、在宅の学生が戦力になるまでの90日を支える「型」を渡し、運営が週1回確認します。</p>
+<ul class="plain">
+<li>職種別の「初週の課題とマニュアル」のひな形（SNS運用・事務・インサイドセールス・ライター・エンジニア）</li>
+<li>日報のひな形：今日やったこと・出したもの・始業と終業・困っていること（最初はGoogleフォーム）</li>
+<li>運営の週1回の確認。日報が3日止まったら会社と学生に声をかける。30日・90日に1問ずつ聞き取り</li>
+<li>「雇用か業務委託か」のセルフチェック表と、厚労省のひな形への案内（書類の作成代行はしない）</li>
+</ul>
+<div class="price">
+<div><b class="num">2万円</b>採用1名・90日（税別）</div>
+<div><b class="num">5万円</b>成果報酬3万円とセット</div>
+<div><b class="num">約3時間</b>1社あたりの運営の手間（週15分×13週）</div>
+</div>
+</div>
+<div>
+<h3 style="margin-top:0">選んだ理由</h3>
+<ol class="why">
+<li><b>すき間のど真ん中。</b>求人サイトは採用で終わり、ツールは大きな会社向けか監視型。小さな会社×在宅の学生×採用後は空いている。</li>
+<li><b>今の売上と同じ方向。</b>成果報酬は「2週間以内に辞めたら全額返金」なので、定着はzaitoの売上を守る。会社が3万円を払う理由も強くなる。</li>
+<li><b>作らずに試せる。</b>ひな形とフォームと週1回の確認だけ。外れても失うのは1〜2週間の手間。</li>
+<li><b>次の事業の材料になる。</b>初週の課題、日報の書き方、辞める前のサインがたまる。これが案C（日報ツール）の設計になる。</li>
+<li><b>法律のリスクが低い。</b>採用後の支援は職業紹介にあたらない。書類の作成代行と個別の労務相談をしなければ、社労士の業務にも触れない。</li>
+</ol>
+<p class="meta" style="margin-top:12px">測る指標（案）：案内した会社の申込率30%以上 ／ 90日後の継続率（パックなしの採用と比べる）／ 日報を週3回以上出す学生の割合 ／ 「また在宅で学生を採りたい」の割合</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="ideas" style="padding-top:0"><div class="w">
+<h2>5つの案：案Aが、強み・今の客・始めやすさのすべてで上回る</h2>
+<div class="scroll"><table class="cmp">
+<thead><tr><th>比べること</th><th>A 立ち上げパック</th><th>B お試し課題</th><th>C 日報ツール</th><th>D 切り出し診断</th><th>E 業務代行</th></tr></thead>
+<tbody id="cmp"></tbody>
+</table></div>
+<p class="note">◎ とても合う ○ 合う △ 課題あり × 合わない（見立て）。金額はすべて、聞き取りの前の仮の数字。</p>
+<div class="ideas" id="ideaCards"></div>
+</div></section>
+
+<section class="band alt" id="gap"><div class="w">
+<h2>すき間：小さな会社が在宅の学生を使うときの7つの困りごと</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>困りごと</th><th>今あるサービス</th><th>満たされていない点（見立て）</th><th>zaitoとのつながり</th></tr></thead>
+<tbody id="gaps"></tbody>
+</table></div>
+</div></section>
+
+<section class="band" id="market"><div class="w">
+<h2>市場：小さな会社ほど在宅が進んでおらず、95%は始める予定もない</h2>
+<div class="two">
+<div>
+<h3 style="margin-top:0">在宅勤務をしている会社の割合（規模別）</h3>
+<div class="bars" id="bars"></div>
+<p class="src">制度あり＋習慣として実施。厚労省委託「令和7年度 テレワークの労務管理等に関する総合実態調査」（2025年8〜9月、7,982社） <a href="https://www.mhlw.go.jp/content/11911500/001683112.pdf">mhlw.go.jp</a></p>
+<p class="callout">相手にするのは「まだ在宅でない会社」ではなく、<b>すでに在宅で学生を使っている／使おうとしている小さな会社</b>。zaitoの掲載企業がちょうどそこにいる。</p>
+</div>
+<div>
+<h3 style="margin-top:0">ほかの数字</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>調べたこと</th><th>数字</th></tr></thead><tbody id="stats"></tbody></table></div>
+<p class="note">確認できなかったこと：在宅バイト・学生インターンに絞った受け入れ側の困りごとの数字（音信不通の割合、定着率、教育時間）、大学生の在宅バイトの割合。次の一歩の聞き取りで補う。</p>
+</div>
+</div>
+</div></section>
+
+<section class="band alt" id="comp"><div class="w">
+<h2>競合：国内外の約50サービスの料金と客層</h2>
+<div class="two">
+<div>
+<h3 style="margin-top:0">表から読み取れること（見立て）</h3>
+<ol class="why">
+<li><b>求人サイトは「応募まで」、ツールは「中〜大企業の社員」向け。</b>学生数人の会社の採用後は誰も受け持っていない。</li>
+<li><b>最低人数・初期費用・年契約が重い。</b>TeamSpiritは51人分が最低額、F-Chair+は最少10名、Schooは20IDから・初期11万円、Teachme Bizは月89,800円から。安いのはKING OF TIME（月300円/人）、Chatwork・LINE WORKSの無料プラン、NotePM（月5,400円）くらい。</li>
+<li><b>見える化は「時間と在席」で、監視の色が強い。</b>画面の保存、カメラ、操作ログ。学生の私物PCには合いにくい。</li>
+</ol>
+</div>
+<div>
+<ol class="why" start="4">
+<li><b>雇用（アルバイト）の流れが抜けている。</b>マッチングも管理も業務委託が前提が多い。学生の在宅バイトの多くは雇用。</li>
+<li><b>海外には学生×リモート×小さな有償の仕事の専門サービスがある</b>（Parker Dewey、Riipen）。日本では同じ形は見当たらない。まねるなら派遣・職業紹介にあたらない設計が要る。</li>
+<li><b>料金非公開が多い</b>（Wantedly、InfrA、harutaka、Workshipなど）。料金を出すだけで小さな会社には選ぶ理由になる。</li>
+</ol>
+</div>
+</div>
+<p class="note">料金は公式ページ（一部は公式ドメインの検索抜粋）に書かれた数字だけ。公開されていないものは「非公開」。確認日はすべて2026-12-08。料金は変わるので、使う前に出典で再確認する。</p>
+<div id="compTables"></div>
+</div></section>
+
+<section class="band" id="law"><div class="w r">
+<h2>法律で押さえること：在宅でも、雇用なら労働法がそのまま適用される</h2>
+<ul class="plain">
+<li><b>在宅でも労働法が適用される。</b>最低賃金は所属する事業所の都道府県のもの。労働時間は記録で把握（自己申告なら十分な説明と補正が要る）。就業場所として自宅を明示する。<span class="src">厚労省テレワークガイドライン <a href="https://www.mhlw.go.jp/content/000759469.pdf">mhlw.go.jp</a></span></li>
+<li><b>業務委託か雇用かは実態で決まる。</b>断る自由・指揮監督・時間と場所の拘束・時間に対する報酬かどうか。<span class="src"><a href="https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/koyou_roudou/roudoukijun/keiyaku/index02.html">mhlw.go.jp</a></span></li>
+<li><b>フリーランス法（2024年11月施行）。</b>業務委託なら条件をすぐ書面・メール・チャットで示す。従業員がいる会社は受け取りから60日以内に支払う。実態が労働者なら労働法が適用される。<span class="src"><a href="https://www.mhlw.go.jp/content/001329767.pdf">mhlw.go.jp</a></span></li>
+<li><b>学生アルバイト。</b>労働条件の明示（2024年4月から就業場所・業務の変更の範囲も）。昼間の学生は原則として雇用保険に入らない。19〜22歳は2025年分から「特定親族特別控除」で給与収入150万円まで親の控除63万円のまま（2026年分は159万円まで）。社会保険の扶養は19〜22歳で年収150万円未満（2025年10月〜）。<span class="src"><a href="https://www.mof.go.jp/tax_policy/summary/income/r7_tokuteifuyou_tokuteishinzoku.pdf">財務省</a> ・ <a href="https://www.nta.go.jp/publication/pamph/gensen/nencho2026/pdf/302.pdf">国税庁</a> ・ <a href="https://www.nenkin.go.jp/oshirase/taisetu/2025/202508/0819.html">日本年金機構</a></span></li>
+</ul>
+<p class="callout">zaitoの掲載求人にも、「業務委託」なのに時給・稼働時間の指定・スクリプト・日報がそろうものがある（例：<a href="https://zaito-work.com/remote/d523/">/remote/d523/</a>）。この組み合わせは、労働者と判断されやすくなる材料が重なる形。会社側が気づいていない可能性がある。</p>
+</div></section>
+
+<section class="band alt" id="next"><div class="w">
+<h2>次の一歩：決めること・聞くこと・確かめること</h2>
+<div class="two">
+<div>
+<h3 style="margin-top:0">運営者が決めること</h3>
+<ul class="plain"><li>案Aを進めるか</li><li>価格（1名2万円／90日、90日以内に辞めたら半額返金にするか）</li><li>モニター（無料または半額）を何社にするか</li></ul>
+<h3>確かめること</h3>
+<ul class="plain"><li>案Aの「チェック表と公的ひな形への案内」が社労士法に触れない範囲か（社労士に一度確認）</li><li>案Bに進むなら、労働者派遣・職業紹介にあたらない形か（弁護士・労働局）</li></ul>
+<h3>決まったら作るもの</h3>
+<ul class="plain"><li>職種別ひな形5種、日報フォーム、案内の文面、内定登録の画面に出す1行</li></ul>
+</div>
+<div>
+<h3 style="margin-top:0">聞き取りの質問（採用が決まった会社・掲載中の会社 3〜5社。送る前に運営者が文面を確認）</h3>
+<ol class="why">
+<li>在宅の学生を採ったあと、最初の2週間に何をさせたか。何に困ったか</li>
+<li>学生の働いた時間と進み具合を、今どうやって把握しているか（ツール・チャット・日報）</li>
+<li>学生との契約はアルバイト・インターン（雇用）か、業務委託か。そう決めた理由は</li>
+<li>連絡が途絶えたり、早く辞めたりしたことはあるか。そのとき何が起きていたか</li>
+<li>採用後の立ち上げを手伝うサービスがあれば、1名いくらなら使うか</li>
+</ol>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="notes"><div class="w r">
+<h2>注意と確認できなかったこと</h2>
+<ul class="plain">
+<li>公式ページを直接読めなかったもの：ランサーズ（調査日はメンテナンス中）、Upwork・Fiverr・Papaya Global（アクセス拒否）、MITERAS（接続できず）。公式ドメインの検索抜粋か第三者サイトで確認した。</li>
+<li>料金が非公開で比べられなかったもの：Wantedly、ゼロワンインターン、InfrA、harutaka、HireVue、Workship、シューマツワーカー、SOKUDAN（月額）、MITERAS、tebiki、UMU、Trainual、Toptal など。</li>
+<li>zaitoの公開ページには成果報酬の金額（3万円）が書かれていない（「問い合わせ時に案内」）。金額は社内の営業文（sales/営業文_2026-12_v5_成果報酬3万円.md）による。</li>
+<li>JEEKは2023年にサービスを終了していたため外した。toaster teamは名称が変わったとされるが、公式を確認できず外した。</li>
+<li>比較サイトなどの数字は採用していない。「見立て」は筆者の解釈。案の金額はすべて仮の数字。</li>
+</ul>
+</div></section>
+
+<footer class="band" style="padding-top:20px;padding-bottom:28px"><div class="w">
+元の資料：リポジトリの ops/business/リモートワーク支援_事業検討_2026-12.md（同じ内容のMarkdown）。担当：運営者（〇〇）。
+</div></footer>
+
+<script>
+{
+const E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const L=u=>u.map(x=>`<a href="${E(x)}">${E(x.replace(/^https?:\/\/(www\.)?/,'').split('/')[0])}</a>`).join(' ・ ');
+
+// map: stages 1..6 = 募集 選考 契約 初週 日々 定着
+const stages=['募集','選考','契約','初週',matchMedia('(max-width:640px)').matches?'日々':'日々の管理','定着'];
+const mapRows=[
+['求人サイト・インターンサイト','Wantedly、InfrA、ゼロワン',[[1,2,'掲載・応募まで']]],
+['録画・Web面接','harutaka、BioGraph、SHaiN',[[2,3,'選考']]],
+['業務委託の管理','freee業務委託管理',[[3,4,'委託のみ']]],
+['マニュアル・研修','Teachme Biz、Schoo',[[4,5,'20ID〜・月9万円〜']]],
+['勤怠・見える化','KING OF TIME、F-Chair+',[[5,6,'時間と在席']]],
+['zaito（今）','求人掲載＋録画面接',[[1,3,'募集・録画面接','z']]],
+['案A 立ち上げパック','採用後90日',[[3,7,'契約の整理〜初週〜日報〜定着','a']]]
+];
+let m=`<div class="mrow head"><span class="lab"></span>${stages.map(s=>`<b>${s}</b>`).join('')}</div>`;
+m+=`<div class="mrow"><span class="lab">誰も受け持っていない<small>小さな会社向けに</small></span><div class="gapcol" style="grid-column:5/8">採ったあと（初週〜定着）</div></div>`;
+m+=mapRows.map(r=>`<div class="mrow"><span class="lab">${E(r[0])}<small>${E(r[1])}</small></span>${r[2].map(s=>`<div class="seg ${s[3]||''}" style="grid-column:${s[0]+1}/${s[1]+1};grid-row:1" title="${E(s[2])}">${E(s[2])}</div>`).join('')}</div>`).join('');
+document.getElementById('map').innerHTML=m;
+// on phones, label is its own row, so segments move to row 2
+const fix=()=>{const ph=matchMedia('(max-width:640px)').matches;document.querySelectorAll('#map .seg,#map .gapcol').forEach(el=>{el.style.gridRow=ph?'2':'1';const c=el.style.gridColumn.split('/').map(n=>parseInt(n));if(!el.dataset.c)el.dataset.c=c.join('/');const o=el.dataset.c.split('/').map(Number);el.style.gridColumn=ph?`${o[0]-1}/${o[1]-1}`:`${o[0]}/${o[1]}`})};
+fix();matchMedia('(max-width:640px)').addEventListener('change',fix);
+
+// comparison
+const cmp=[['zaitoの強みを使えるか','◎','○','○','○','○'],['今の客に売れるか','◎','○','○','△','△'],['小さく始められるか','◎','△','△','◎','×'],['法律のリスク','低','中〜高','低','低','中'],['売上の見込み','1件2万円。採用が増えるほど伸びる','1件1万円','少額の継続課金。数が要る','1件3万円。成約しにくい','単価は高いが手間も大きい']];
+document.getElementById('cmp').innerHTML=cmp.map(r=>`<tr>${r.map((c,i)=>i?`<td class="${c.length<=3?'c':''}">${E(c)}</td>`:`<td>${E(c)}</td>`).join('')}</tr>`).join('');
+
+const ideas=[
+['A','在宅インターン立ち上げパック（採用後90日）','zaito経由で採用が決まった会社に、職種別の初週の課題とマニュアル、日報のひな形、雇用か業務委託かのチェック表を渡し、運営が週1回確認する。','zaitoで採用が決まった、従業員30人以下の会社（在宅の学生を初めて使う会社が中心）','採用1名2万円・90日（税別）。成果報酬と合わせ「1名5万円」。最初の3社はモニター','内定登録のときの画面・メールで案内。掲載中・未営業の27社への成果報酬の案内に1行添える','ひな形5職種とチェック表で1〜2週間。ソフトは作らずGoogleフォームで回す。10社を超えたら案Cで仕組みにする',1],
+['B','お試し有償課題（採用前の短い試し仕事）','録画面接で残った学生2〜3人に、会社が3〜8時間の有償の小さな課題を出し、出来を見て長期で採る。海外のParker Deweyの日本版。支払いと契約は会社と学生で直接。','エンジニア・デザイン・ライティングで「採って合わなかったら困る」会社','課題の設定料1件1万円。学生への報酬は会社が直接（例：8時間×時給1,400円以上）','録画面接を使う掲載企業に、選考の次の一歩として提案','ひな形とフローで約2週間。ただし雇用か委託か、派遣・職業紹介にあたらないかの法律の確認が先に必須'],
+['C','監視しない、軽い日報・時間記録ツール','学生がスマホから始業・終業、やったこと、出したもの、困りごとを送る（文字か1分動画）。会社は1画面で見てコメント。止まると通知、月末にCSV。','在宅のバイト・インターンを1〜10人使う小さな会社','3人まで無料、4人目から1人月300円、または1社月2,000円で10人まで。最低人数・初期費用なし','案Aを使った会社に、ひな形のかわりに渡す。その後、企業向けページで無料プランを案内','1〜2か月。zaitoのログイン・録画・30日削除の仕組みを使い回す。勤怠ソフトと価格で戦わず「日報とフィードバック」を主役に'],
+['D','在宅で任せる仕事の切り出し診断','60〜90分の聞き取りで業務を棚卸しし、学生に任せられる仕事を2〜3個に切り出す。時給の目安、稼働、求人原稿、録画面接の質問、初週の課題までシートで渡す。','在宅で人を使ったことがない、従業員30人以下の会社','1回3万円（税別）。zaitoで採用が決まったら成果報酬から差し引く','過去の営業先118社のうち、在宅の求人がない会社への営業文で案内','シートと例で約1週間。ただし未導入の会社の95%は予定がなく売りにくい。今の無料の原稿づくりとの線引きも要る'],
+['E','学生在宅チームの業務代行','zaitoが学生を雇い、チームでSNS運用・データ入力・リサーチなどを月の時間パックで引き受ける。運営がまとめ役。','人を雇って育てる余裕がない、従業員10人以下の会社や個人事業主','月20時間5万円（税別、時給換算2,500円）。比較：フジ子さん20時間62,400円','採用はしないが手が足りない営業先','大きい。zaitoが雇い主になり、労務・給与・品質の責任を負う。掲載企業と学生を取り合う形にもなる。最後に回す']
+];
+document.getElementById('ideaCards').innerHTML=ideas.map(i=>`<article class="idea ${i[7]?'best':''}"><h3><span class="k">${i[0]}</span>${E(i[1])}${i[7]?' <span class="tag">おすすめ</span>':''}</h3><p style="font-size:15px;margin:0">${E(i[2])}</p><dl><dt>誰に売るか</dt><dd>${E(i[3])}</dd><dt>料金の案</dt><dd>${E(i[4])}</dd><dt>最初の顧客へのアプローチ</dt><dd>${E(i[5])}</dd><dt>作る手間・小さく始める方法</dt><dd>${E(i[6])}</dd></dl></article>`).join('');
+
+const gaps=[
+['在宅で任せる仕事を切り出せない（未導入の理由の1位）','業務代行（CASTER・フジ子さん等。20時間6万円台〜）','任せ方を一緒に考える安いサービスがない。業務代行は丸ごと外に出すので自社の育成にならない','原稿と質問を作っているので、職種ごとの「学生に任せられる仕事」の型を持てる'],
+['採用に手間とお金をかけられない','求人サイト（料金非公開が多い）、録画面接ツール（大手向けの見積制、BioGraphは最低3か月）','年1〜3人だけ採りたい会社向けの単価がない','採用1名3万円と録画面接で、ほぼ応えている（強み）'],
+['最初の1〜2週間の教え方が分からない','Teachme Biz（月89,800円〜）、Schoo（20IDから）、NotePM（月5,400円）','一般的な研修は合わない。手順書ツールは「何を書くか」までやってくれない','職種ごとの「初週の課題とマニュアルのひな形」を作れる'],
+['進み具合と働いた時間が見えない','KING OF TIME（時間だけ）、F-Chair+（監視型・最少10名）、Chatwork','時間の記録と「やったこと・出したもの」が1か所にない。監視型は学生のPCに合わない','録画の仕組みで「1分の動画日報」も選べる'],
+['連絡が途絶える。すぐ辞める','なし（求人サイトは採用で終わり）','採用後の定着を誰も見ていない','2週間以内の退職は全額返金なので、定着はzaitoの売上に直結'],
+['雇用か業務委託か、何を書面で出すか分からない','freee業務委託管理（委託が前提）、社労士','学生のバイト・インターンに絞った分かりやすい案内がない','公的ひな形への案内と自己点検のチェック表（作成代行・個別相談はしない）'],
+['長期で雇う前に、合うか試したい','海外：Parker Dewey（1案件$200〜$600）。日本：クラウドソーシング','日本に「学生への短い有償の試し仕事」の専門サービスがない','録画面接の次の一歩として作れる。ただし法律の設計が難しい（案B）']
+];
+document.getElementById('gaps').innerHTML=gaps.map(r=>`<tr>${r.map(c=>`<td>${E(c)}</td>`).join('')}</tr>`).join('');
+
+const bars=[['29人以下',18,1],['30〜99人',30],['100〜299人',46],['1,000人以上',75]];
+document.getElementById('bars').innerHTML=bars.map(b=>`<div class="brow ${b[2]?'hi':''}"><span>${b[0]}</span><div class="btrack"><div class="bfill" style="width:${b[1]}%"></div></div><b class="num">約${b[1]}%</b></div>`).join('');
+
+const stats=[
+['未導入の会社の今後','94.6%が「導入予定なし」（29人以下は95.0%）','https://www.mhlw.go.jp/content/11911500/001683112.pdf'],
+['導入しない理由','「できる業務が限られている」59.1%','https://www.mhlw.go.jp/content/11911500/001683112.pdf'],
+['導入した会社の困りごと','コミュニケーション30.7%、進捗確認18.3%、勤怠・在席の確認17.9%、評価・育成11.9%','https://www.mhlw.go.jp/content/11911500/001683112.pdf'],
+['ルールの整備','ガイドラインを知っている会社18.5%（29人以下15.1%）。中抜けを決めていない37.4%','https://www.mhlw.go.jp/content/11911500/001683112.pdf'],
+['100人以上の企業の導入率','50.1%（100〜299人44.3%、2,000人以上81.2%）。理由は「適した仕事がない」79.0%','https://www.soumu.go.jp/johotsusintokei/statistics/pdf/HR202500_002.pdf'],
+['東京都の実施率（2026年7月）','30〜99人32.4%、300人以上54.3%','https://www.hataraku.metro.tokyo.lg.jp/hatarakikata/telework/%E3%80%907%E6%9C%88%E3%80%9120260818_%E3%81%AF%E3%81%9F%E3%82%89%E3%81%8F%E3%83%8D%E3%83%83%E3%83%88%E5%85%AC%E9%96%8B%E8%B3%87%E6%96%99%EF%BC%88%E3%83%86%E3%83%AC%E3%83%AF%E3%83%BC%E3%82%AF%E5%AE%9F%E6%96%BD%E7%8E%87%E8%AA%BF%E6%9F%BB%E7%B5%90%E6%9E%9C%EF%BC%89.pdf'],
+['大学生のバイト選び','必ず欲しい条件は「シフトの融通」40.2%、「学業への理解」30.1%','https://career-research.mynavi.jp/reserch/20260529_110413/'],
+['大学生の有償インターン','参加したことがある17.8%','https://career-research.mynavi.jp/reserch/20251118_104523/'],
+['アルバイトの突然の退職','2025年に退職代行で辞めたアルバイトがいた会社28.5%','https://career-research.mynavi.jp/reserch/20260217_107514/'],
+['テレワークの助成金','人材確保等支援助成金（テレワークコース）は2026年度も継続。制度導入20万円＋目標達成10万円（条件で15万円）','https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/telework_zyosei_R3.html']
+];
+document.getElementById('stats').innerHTML=stats.map(s=>`<tr><td>${E(s[0])}</td><td>${E(s[1])} <span class="src">${L([s[2]])}</span></td></tr>`).join('');
+
+// competitors: [name, what, type, price, who, [urls]]
+const comp=[
+['日本：採用・マッチング・面接',[
+['Wantedly','若手・インターン向けの求人掲載、会社紹介、スカウト','月額の定額（成果報酬なし）','非公開（資料請求の先）','20〜30代中心。スタートアップ〜上場企業',['https://www.wantedly.com/about/pricing']],
+['ゼロワンインターン','長期インターン求人の掲載','掲載課金型か成果報酬型','非公開','9割以上がベンチャー・中小（3,000社以上）',['https://01intern.com/recruiters/lp/index.html']],
+['InfrA','長期インターン専門の求人サイト（登録学生 累計9万人超）','非公開','非公開（フォーム送信後に表示）','スタートアップ〜大手',['https://www.in-fra.jp/pages/contact-for-corp']],
+['インターンシップガイド','インターン・説明会の掲載','無料＋定額','フリー0円（各1件）、プレミアム50,000円/30日（年500,000円）。成果報酬0円','規模の記載なし（人材紹介業などは対象外）',['https://internshipguide.jp/company/Pages/price']],
+['OfferBox','新卒向け。企業から学生にオファー','成功報酬か早期定額','成功報酬1名45万円（税抜）、定額ミニマム90万円（1〜3名）','大手〜ベンチャー（2万社以上）',['https://offerbox.jp/company/fee']],
+['engage','無料の求人掲載・応募管理・採用ページ','無料＋有料プラン','掲載0円から。有料は非公開','大企業〜中小（80万社）',['https://en-gage.net/company/logout/']],
+['ランサーズ','クラウドソーシング（固定・時間・月額）','発注者手数料＋有料プラン','時間報酬の手数料5%（税込5.5%）、プラスプラン月5,000円（税別）、ランサーズプロ成功報酬1名10万円（税抜）※公式ドメインの検索抜粋','プラスプランは個人事業主・小規模法人向け',['https://www.lancers.jp/timecharge','https://www.lancers.jp/plan/plus','https://www.lancers.jp/help/terms/lancerspro']],
+['クラウドワークス','クラウドソーシング','発注者は無料。働く側から手数料','発注者0円（急募8,400円などオプション別）。働く側5〜20%','不明',['https://crowdworks.jp/pages/guides/price/employer','https://crowdworks.jp/pages/guides/employee/fee']],
+['ココナラ','スキルの売り買い・募集','購入者手数料','決済ごとに5.5%','不明',['https://coconala.com/pages/guide_payment']],
+['シューマツワーカー','副業人材の紹介','非公開','非公開','不明',['https://shuuumatu-worker.jp/']],
+['Workship','フリーランス・副業人材のマッチング','成果報酬（月額なし）','非公開','ベンチャー・中小〜大手（1,900社以上）',['https://enterprise.goworkship.com/']],
+['SOKUDAN','副業・フリーランスの求人掲載とスカウト','無料＋有料プラン','初期0円。月額・手数料は非公開','上場企業〜スタートアップ',['https://business.sokudan.work/']],
+['freeeお仕事マッチング','法人が案件を載せ、フリーランスと直接契約','年額＋応募ごとの従量','年500円（税別）＋応募1件3,500円。成約手数料なし','法人のみ掲載可',['https://www.freee.co.jp/matching/pricing/']],
+['harutaka','Web面接、録画選考、AI面接（旧インタビューメーカーを含む）','個別見積','非公開','大手中心',['https://harutaka.jp/price']],
+['BioGraph','ライブのWeb面接（録画選考はオプション）','月額','無料0円、3,300円/月〜55,000円/月（税込。上位は初期費用・最低3か月）','大学院、人材派遣など',['https://www.biograph.jp/pricing/']],
+['SHaiN','対話型のAI面接','1件ごとの従量','標準5,000円/件、アルバイト1,000円/件（税別、年10件から）','新卒・中途・アルバイト（1,000社以上）',['https://shain-ai.jp/fee/']],
+['HireVue','録画面接、AI評価','個別見積','非公開','中堅〜大企業',['https://www.hirevue.com/pricing']]
+]],
+['日本：業務委託の契約・支払い',[
+['freee業務委託管理','委託先との契約・発注・請求・支払いの管理。フリーランス法・インボイス対応','年払い＋稼働した委託先の数で従量','無料（1名/月まで）、スターター実質1,980円/月〜（税抜）＋従量（単価非公開）、契約1年','規模の記載なし（一人社長の事例あり）',['https://www.freee.co.jp/partner-management/pricing/']]
+]],
+['日本：勤怠・見える化・コミュニケーション',[
+['KING OF TIME','クラウド勤怠（在宅の打刻も可）','1人あたり月額','月300円/人（税別）、初期0円、最低人数なし','業種・規模を問わず（75,000社）',['https://www.kingoftime.jp/price/']],
+['ジョブカン勤怠管理','出勤・シフト・休暇・工数','1人あたり月額（機能数で変わる）','1機能200円〜（税抜）、最低月2,000円。無料プランあり','中小〜大規模',['https://jobcan.ne.jp/price/']],
+['F-Chair+','着席・退席の記録、PC画面のランダム保存、報告書の自動作成','1人あたり月額','1,000円・1,500円/人。最少10名、最低月11,000円（税込）','上場・IPOを目指す企業など（2,800社）',['https://fchair-plus.jp/price_plans']],
+['MITERAS仕事可視化','PCの稼働ログと勤怠の食い違いを見つける','人数で決まる','非公開','大企業の事例あり',['https://www.itreview.jp/products/miteras-work-visible/price']],
+['OPTiM Biz','端末管理と操作ログ','端末ごと＋初期費用','初期45,000円、PC 1台500円/月（税抜）','不明',['https://www.optim.co.jp/optim-biz/']],
+['TeamSpirit','勤怠・工数・経費','月額＋初期費用','勤怠単体24,480円/月〜（税抜。51人分込み、50人以下でも同額）','IPOを目指す企業、SaaS・コンサルなど',['https://www.teamspirit.com/price/']],
+['ジンジャー勤怠','クラウド勤怠（正社員とアルバイトをまとめて）','製品数×人数','「月300円〜」とあるが勤怠の単価は非公開','飲食・医療・製造など',['https://hcm-jinjer.com/price/']],
+['ovice','2Dのバーチャルオフィス','基本料（20名込み）＋追加人数','月36,300円（税込・年払い）、追加1名1,815円/月','企業、教育機関',['https://www.ovice.com/ja/pricing/business']],
+['Remotty','在席を共有する仮想オフィス（定期的なカメラ撮影）','月額','月3,500円〜（税抜・5名）','不明',['https://ja.remotty.net/flow']],
+['Chatwork','ビジネスチャット','1人あたり月額','無料プランあり。スタンダード700円/人（税抜・年契約）','中小企業（1〜300名の事例）',['https://go.chatwork.com/ja/price/']],
+['LINE WORKS','チャットとグループウェア','1人あたり月額','無料プランあり。スタンダード450円/人（税抜・年額契約）','不明',['https://line-works.com/pricing/']],
+['Slack','ビジネスチャット','1人あたり月額','ドル表示（プロ US$7.25/人・年払い）。円の価格は確認できず','不明',['https://slack.com/intl/ja-jp/pricing']]
+]],
+['日本：マニュアル・研修・業務代行',[
+['Teachme Biz','画像・動画の手順書づくり','プラン制、12か月前払い','エントリー月89,800円（税抜、50アカウント）。初期費用非公開','不明',['https://biz.teachme.jp/price/']],
+['NotePM','社内wiki・マニュアル','編集者数で決まるプラン','月5,400円（税抜。編集10名・閲覧含め40名）、初期0円','閲覧者の例に「アルバイト」',['https://notepm.jp/price']],
+['tebiki現場教育','動画マニュアル、スキルマップ','見積','非公開','製造・小売・介護など（501名以上の事例）',['https://tebiki.jp/pricing']],
+['Schoo for Business','ビジネス講座の見放題','ID課金＋初期費用','1,650円/ID・月、20IDから、初期110,000円（税抜）','法人',['https://schoo.jp/biz/price']],
+['Udemy Business','講座の見放題','ID課金（年額）','チーム（5〜20名）38,000円/ID・年（税抜）','少人数チーム〜全社',['https://www.benesse.co.jp/udemy/business/price/']],
+['GLOBIS 学び放題（法人）','ビジネス動画学習','ID課金（期間ごと）','12か月20,900円/ID（税込）','大手中心',['https://prtimes.jp/main/html/rd/p/000000224.000052928.html']],
+['UMU','AIで研修を作る、AIロープレ','アカウント課金（年払い）','非公開（10アカウント以上）','不明',['https://www.umu.co/plan/pricing']],
+['CASTER BIZ assistant','オンラインアシスタント','月額の時間パック','30時間で月132,000円（税込145,200円、6か月契約）','不明',['https://cast-er.com/plan/']],
+['フジ子さん','オンラインアシスタント','月額の時間パック','20時間で62,400円（税込68,640円）','不明',['https://fujiko-san.com/price/']],
+['HELPYOU','チームでの業務代行','月額の時間パック','30時間10万円（最低6か月）','法人のみ',['https://help-you.me/pricing/']],
+['i-STAFF','秘書・経理・Webなどの代行','月額の時間パック','30時間〜で81,000円〜（税抜、12か月）','上場企業〜個人事業',['https://i-staff.jp/#pricePlan']]
+]],
+['海外',[
+['Deel（米）','海外の業務委託・従業員の契約と支払い、EOR','1人あたり月額','業務委託$49〜/人・月、EOR $599〜','スタートアップ〜大企業',['https://www.deel.com/pricing']],
+['Remote.com（米）','EOR、給与計算、業務委託の管理','1人あたり月額','業務委託管理$29〜/人・月、EOR $599〜','スタートアップ〜大企業',['https://remote.com/pricing']],
+['Oyster（米）','EOR、業務委託の管理','1人あたり月額','業務委託USD 29/人・月、EOR USD 599/人・月','海外で人を雇う企業',['https://www.oysterhr.com/pricing']],
+['Rippling（米）','人事・給与・ITの統合','基本料＋人数','$8/人・月〜＋基本料。海外向けは非公開','国際チームを持つ企業',['https://www.rippling.com/pricing']],
+['Upwork（米）','世界のフリーランサーへの発注','発注者手数料','支払額の5%（Basic）＋契約ごと$0.99〜$14.99 ※検索抜粋で確認','個人〜大企業',['https://www.upwork.com/pricing/client']],
+['Toptal（米）','審査済みの上位人材の紹介','時給など継続課金','単価は非公開（2週間のお試しあり）','スタートアップなど',['https://www.toptal.com/pricing']],
+['Handshake（米）','大学と連携した学生向け求人','企業の月額＋掲載強化','Basic無料、Pro $450/月、掲載強化$34/日〜','小企業〜Fortune 500',['https://joinhandshake.com/employers/pricing/']],
+['Parker Dewey（米）','企業が学生に短期・有償・主にリモートの小さな実務（10〜40時間）を発注。支払いと事務を代行','案件ごと、または年額','1案件 多くは$200〜$600（90%が学生へ）。年額プラン$5,000〜$15,000（件数の上限つき）。採用しても紹介料なし','インターン制度のない中小〜大企業',['https://www.parkerdewey.com/pricing','https://www.parkerdewey.com/faq']],
+['Virtual Internships（英）','学生と海外企業のリモートインターンのマッチング','企業は無料。大学か学生が払う','企業0円。学生の費用は非公開','受け入れ企業は140以上の業種',['https://www.virtualinternships.com/companies']],
+['Riipen（加）','授業や政府の助成と企業の課題を結ぶ、学生の短期実務','企業は無料。政府の助成あり','Level UP：学生に$1,400（60時間）を企業負担なしで支給。FuturePath：政府が最大50%','カナダの民間・非営利',['https://www.riipen.com/levelup/employers','https://www.riipen.com/futurepath/employers']],
+['Spark Hire（米）','録画面接、採用管理','月額','録画面接$299/月（月払い）、$249/月（年払い）','中小企業',['https://www.sparkhire.com/pricing/']],
+['Willo（英）','録画・音声・文字での選考','求人ごと、または年額','£49/求人1件、Enterprise £2,999/年〜','採用数の少ない企業〜大量採用',['https://www.willo.video/pricing']],
+['Hubstaff（米）','時間の記録、稼働率、スクリーンショット','1人あたり月額','$4.99〜$10/人・月','不明',['https://hubstaff.com/pricing']],
+['Time Doctor（米）','時間・稼働の記録','1人あたり月額','$12/人・月（年払い）','チーム全般',['https://www.timedoctor.com/pricing']],
+['Toggl Track（エストニア）','時間の記録、レポート','1人あたり月額','3人まで無料。有料$9〜','フリーランス〜大組織',['https://toggl.com/track/pricing/']],
+['Trainual（米）','業務手順・研修のマニュアル化','プラン制','プラン料金は非公開。導入支援$1,000','25〜1,000人の企業',['https://trainual.com/pricing']],
+['Loom（米）','画面録画の動画共有（引き継ぎ・研修）','1人あたり月額','無料プランあり。Business $18/人・月','個人〜全社',['https://www.loom.com/pricing']],
+['Gather（米）','アバターで動くバーチャルオフィス','1人あたり月額','USD 12/人・月','リモートチーム',['https://www.gather.town/pricing']]
+]]
+];
+document.getElementById('compTables').innerHTML=comp.map((g,gi)=>`<details ${gi===0?'open':''}><summary>${E(g[0])}<span>${g[1].length}サービス</span></summary><div class="scroll"><table class="stack"><thead><tr><th>サービス</th><th>何を提供しているか</th><th>料金の形</th><th>金額の目安（公式）</th><th>主な客層</th><th>出典</th></tr></thead><tbody>${g[1].map(r=>`<tr><td>${E(r[0])}</td><td>${E(r[1])}</td><td>${E(r[2])}</td><td>${E(r[3])}</td><td>${E(r[4])}</td><td>${L(r[5])}</td></tr>`).join('')}</tbody></table></div></details>`).join('');
+}
+</script>
+</body>
+</html>
