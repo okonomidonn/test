@@ -100,19 +100,31 @@ function zaito_lead_get( $id, $key ) {
     return (string) get_post_meta( $id, '_zl_' . $key, true );
 }
 
-function zaito_lead_find( $domain ) {
-    if ( '' === $domain ) {
-        return 0;
+/** 会社名を見比べやすい形にする（株式会社などと空白を外し、小文字に）。 */
+function zaito_lead_name_key( $name ) {
+    $name = preg_replace( '/[（(].*?[）)]/u', '', (string) $name );
+    $name = str_replace( array( '株式会社', '合同会社', '有限会社', '一般社団法人', '(株)', '（株）' ), '', $name );
+    return mb_strtolower( preg_replace( '/[\s　・.,]+/u', '', $name ) );
+}
+
+function zaito_lead_find( $domain, $company = '' ) {
+    foreach ( array( '_zl_domain' => $domain, '_zl_name_key' => zaito_lead_name_key( $company ) ) as $key => $value ) {
+        if ( '' === $value ) {
+            continue;
+        }
+        $ids = get_posts( array(
+            'post_type'        => 'zaito_lead',
+            'post_status'      => 'any',
+            'posts_per_page'   => 1,
+            'fields'           => 'ids',
+            'suppress_filters' => true,
+            'meta_query'       => array( array( 'key' => $key, 'value' => $value ) ),
+        ) );
+        if ( $ids ) {
+            return (int) $ids[0];
+        }
     }
-    $ids = get_posts( array(
-        'post_type'        => 'zaito_lead',
-        'post_status'      => 'any',
-        'posts_per_page'   => 1,
-        'fields'           => 'ids',
-        'suppress_filters' => true,
-        'meta_query'       => array( array( 'key' => '_zl_domain', 'value' => $domain ) ),
-    ) );
-    return $ids ? (int) $ids[0] : 0;
+    return 0;
 }
 
 /**
@@ -167,7 +179,11 @@ function zaito_lead_upsert( array $d ) {
         unset( $clean['size'] );
     }
 
-    $id = zaito_lead_find( $clean['domain'] );
+    // ドメインか会社名のどちらかが同じなら、同じ会社とみなす（過去の記録にはドメインがない会社もあるため）。
+    $id = zaito_lead_find( 0 === strpos( $clean['domain'], 'name:' ) ? '' : $clean['domain'], isset( $clean['company'] ) ? $clean['company'] : '' );
+    if ( ! $id && 0 === strpos( $clean['domain'], 'name:' ) ) {
+        $id = zaito_lead_find( $clean['domain'] );
+    }
     if ( $id ) {
         foreach ( $clean as $k => $v ) {
             if ( '' !== $v && '' === zaito_lead_get( $id, $k ) ) {
@@ -189,6 +205,9 @@ function zaito_lead_upsert( array $d ) {
     }
     foreach ( $clean as $k => $v ) {
         update_post_meta( $id, '_zl_' . $k, $v );
+    }
+    if ( ! empty( $clean['company'] ) ) {
+        update_post_meta( $id, '_zl_name_key', zaito_lead_name_key( $clean['company'] ) );
     }
     return array( (int) $id, true );
 }

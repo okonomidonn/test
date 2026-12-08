@@ -1,0 +1,66 @@
+name: Prod leads import (過去の営業先を本番の営業先リストに取り込む)
+
+# 2026-12-08 運営者の依頼（営業を1か所にまとめる）。sales/leads/ の CSV を、本番の「求人 > 営業先リスト」に取り込む。
+# - push のときと mode=check のときは、本番を読むだけ（リストの件数と、取り込める行の数を出す）。
+# - mode=import のときだけ取り込む。同じ会社（ドメインか会社名が同じ）は2件にならず、空いている項目だけ埋める。
+# 会社名や連絡先はログに出さない（件数だけ）。
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check（数えるだけ）/ import（取り込む）"
+        required: true
+        default: check
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/prod-leads-import.yml"
+
+concurrency:
+  group: prod-leads-import
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'check' }}
+      FILE: sales/leads/取り込み_2026-12-08_過去の営業.csv
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+      - name: Build the PHP
+        run: |
+          base64 -w0 "$FILE" > /tmp/leads.b64
+          cat > /tmp/run.php <<'PHP'
+          <?php
+          $mode = getenv( 'ZMODE' ) ?: 'check';
+          $csv  = base64_decode( trim( (string) file_get_contents( '/tmp/zaito_leads.b64' ) ) );
+          @unlink( '/tmp/zaito_leads.b64' );
+          if ( 'zaito-work.com' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) { echo "本番ではないので中止\n"; exit( 1 ); }
+          if ( ! function_exists( 'zaito_lead_import_csv' ) ) { echo "本番のテーマが古い（営業先リストがまだない）ので、本番に反映してから動かす\n"; exit( 0 ); }
+          $lines = array_filter( preg_split( '/\r\n|\r|\n/', $csv ), 'strlen' );
+          echo "CSVの行: " . max( 0, count( $lines ) - 1 ) . "社分\n";
+          echo "いまの営業先リスト: " . json_encode( zaito_lead_counts(), JSON_UNESCAPED_UNICODE ) . "\n";
+          if ( 'import' !== $mode ) { echo "数えるだけ（MODE={$mode}）。取り込んでいない\n"; exit( 0 ); }
+          list( $added, $known ) = zaito_lead_import_csv( $csv );
+          echo "取り込んだ: 新しく {$added}社、すでにあった会社 {$known}社\n";
+          echo "取り込んだあと: " . json_encode( zaito_lead_counts(), JSON_UNESCAPED_UNICODE ) . "\n";
+          PHP
+          sed -i 's/^          //' /tmp/run.php
+      - name: Run on production
+        run: |
+          SSHC="ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }}"
+          $SSHC "umask 077; cat > /tmp/zaito_leads.b64" < /tmp/leads.b64
+          $SSHC "ZMODE=$MODE wp --path=zaito-work.com/public_html eval-file -" < /tmp/run.php
