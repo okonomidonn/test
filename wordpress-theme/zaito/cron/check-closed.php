@@ -20,3 +20,7 @@ echo 'checked ' . $r['checked'] . ', closed ' . count( $r['new_closed'] ) . ', n
 if ( function_exists( 'zaito_video_purge' ) ) {
     echo 'video purged ' . zaito_video_purge() . "\n";
 }
+// 営業先の候補を求人サイトから集めて、営業先リストに足す（inc/lead-collect.php。送信はしない）。
+if ( function_exists( 'zaito_lead_collect_run' ) ) {
+    echo zaito_lead_collect_run() . "\n";
+}

@@ -1963,6 +1963,8 @@ require_once get_template_directory() . '/inc/prelaunch.php';
 require_once get_template_directory() . '/inc/sales-preview.php';
 // 営業先リスト（掲載をお願いする会社を1か所にまとめる。2026-12-08）
 require_once get_template_directory() . '/inc/sales-leads.php';
+// 営業先の候補を求人サイトから自動で集める（毎日の Cron から。2026-12-08）
+require_once get_template_directory() . '/inc/lead-collect.php';
 // まとめ求人（/remote/）: 公開されている完全在宅の求人を運営が確認してまとめたもの
 require_once get_template_directory() . '/inc/remote-jobs.php';
 

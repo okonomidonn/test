@@ -1,0 +1,246 @@
+<?php
+/**
+ * 営業先の候補を、求人サイトから自動で集める（2026-12-08 運営者の依頼）。Claude は使わない。
+ *
+ * 毎日のサーバーの Cron（cron/check-closed.php）から zaito_lead_collect_run() を呼ぶ。
+ * 完全在宅の求人を出している会社を集め、「求人 > 営業先リスト」（inc/sales-leads.php）に「候補」として足す。
+ * - メールもフォームも送らない。候補を足すだけ（送るかは運営者がリストで決める）。
+ * - すでにリストにある会社（ドメインか会社名が同じ）は、空いている項目だけ埋める（状況は変えない）。
+ * - 相手のサイトに負担をかけないよう、読み込みのたびに待ち時間を入れ、1日に見る会社の数に上限を設ける。
+ *
+ * 今の集め先：
+ * - HERP（herp.careers）：働き方が「フルリモート」のインターン・アルバイト・業務委託の求人
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+define( 'ZAITO_LC_WAIT', 1.5 );          // 秒。読み込みのあいだに待つ
+define( 'ZAITO_LC_MAX_PAGES', 5 );       // 1つの種類あたり、一覧を何ページまで見るか
+define( 'ZAITO_LC_MAX_COMPANIES', 120 ); // 1日に詳しく見る会社の数の上限
+
+/** 会社のサイトとして扱わないドメイン（求人サイト・SNS など）。 */
+function zaito_lc_not_company() {
+    return array( 'herp.careers', 'herp.cloud', 'herp.co.jp', 'google.com', 'googletagmanager.com', 'forms.gle', 'twitter.com', 'x.com', 'facebook.com', 'instagram.com', 'linkedin.com', 'youtube.com', 'note.com', 'wantedly.com', 'prtimes.jp', 'apple.com', 'tiktok.com', 'line.me', 'github.com' );
+}
+
+function zaito_lc_fetch( $url ) {
+    usleep( (int) ( ZAITO_LC_WAIT * 1000000 ) );
+    $r = wp_remote_get( $url, array(
+        'timeout'    => 20,
+        'user-agent' => 'Mozilla/5.0 (compatible; zaito-leads/1.0; +https://zaito-work.com/)',
+        'headers'    => array( 'Accept-Language' => 'ja' ),
+    ) );
+    if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) {
+        return '';
+    }
+    return (string) wp_remote_retrieve_body( $r );
+}
+
+function zaito_lc_host( $url ) {
+    return strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+}
+
+function zaito_lc_is_company_site( $url ) {
+    $h = zaito_lc_host( $url );
+    if ( '' === $h ) {
+        return false;
+    }
+    foreach ( zaito_lc_not_company() as $d ) {
+        if ( $h === $d || substr( $h, -strlen( '.' . $d ) ) === '.' . $d ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function zaito_lc_size( $employees ) {
+    if ( null === $employees ) {
+        return '';
+    }
+    if ( $employees <= 1 ) {
+        return 'solo';
+    }
+    if ( $employees <= 30 ) {
+        return 'small';
+    }
+    return $employees <= 300 ? 'mid' : 'large';
+}
+
+/** 会社のサイトのトップページから、問い合わせフォームのURLかメールアドレスを探す。 */
+function zaito_lc_find_contact( $site_url ) {
+    $page = zaito_lc_fetch( $site_url );
+    if ( '' === $page ) {
+        return '';
+    }
+    $site_host = preg_replace( '/^www\./', '', zaito_lc_host( $site_url ) );
+    if ( preg_match_all( '/<a\s[^>]*href="([^"#]+)"[^>]*>([\s\S]{0,200}?)<\/a>/i', $page, $m, PREG_SET_ORDER ) ) {
+        foreach ( $m as $a ) {
+            $href  = html_entity_decode( $a[1] );
+            $label = wp_strip_all_tags( $a[2] );
+            if ( ! preg_match( '/お問い?合わ?せ|問合せ|contact|inquiry/iu', $href . ' ' . $label ) ) {
+                continue;
+            }
+            if ( preg_match( '/recruit|採用|entry|careers?/iu', $href ) ) {
+                continue; // 採用の応募窓口は、営業の連絡先にしない
+            }
+            $url = WP_Http::make_absolute_url( $href, $site_url );
+            if ( false !== strpos( zaito_lc_host( $url ), $site_host ) ) {
+                return esc_url_raw( $url );
+            }
+        }
+    }
+    if ( preg_match_all( '/mailto:([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/i', $page, $mm ) ) {
+        foreach ( $mm[1] as $mail ) {
+            $mail = strtolower( $mail );
+            if ( ! preg_match( '/^(recruit|saiyo|jinji|hr|privacy|kojinjoho)@/', $mail ) && is_email( $mail ) ) {
+                return $mail;
+            }
+        }
+    }
+    return '';
+}
+
+/* ---------- HERP ---------- */
+
+function zaito_lc_herp_types() {
+    return array( 'INTERNSHIP' => 'インターン', 'PART_TIME' => 'アルバイト', 'FREELANCE' => '業務委託' );
+}
+
+/** フルリモートの求人一覧から、会社のslug => array( 求人のURL, 種類 ) を集める。 */
+function zaito_lc_herp_job_links() {
+    $seen = array();
+    foreach ( array_keys( zaito_lc_herp_types() ) as $t ) {
+        for ( $p = 1; $p <= ZAITO_LC_MAX_PAGES; $p++ ) {
+            $page = zaito_lc_fetch( 'https://herp.careers/careers/jobs?employment-type-id=' . $t . '&remote-work-type-ids=FULL_REMOTEWORK&page=' . $p );
+            if ( ! preg_match_all( '#/careers/companies/([a-z0-9_-]+)/jobs/([A-Za-z0-9_-]+)#', $page, $m, PREG_SET_ORDER ) ) {
+                break;
+            }
+            $new = 0;
+            foreach ( $m as $x ) {
+                if ( ! isset( $seen[ $x[1] ] ) ) {
+                    $seen[ $x[1] ] = array( 'https://herp.careers/careers/companies/' . $x[1] . '/jobs/' . $x[2], $t );
+                    $new++;
+                }
+            }
+            if ( 0 === $new && $p > 1 ) {
+                break;
+            }
+        }
+    }
+    return $seen;
+}
+
+function zaito_lc_herp_job_title( $job_url ) {
+    $page = zaito_lc_fetch( $job_url );
+    if ( ! preg_match( '/<title>([^<]+)<\/title>/', $page, $m ) ) {
+        return '';
+    }
+    // タイトルの形：「会社名 の求人｜求人の名前｜【公式】ハープキャリア」
+    $parts = array_filter( array_map( 'trim', explode( '｜', html_entity_decode( $m[1] ) ) ), function ( $x ) {
+        return '' !== $x && ! preg_match( '/の求人$|ハープキャリア/u', $x );
+    } );
+    return mb_substr( implode( '｜', $parts ), 0, 120 );
+}
+
+function zaito_lc_herp_company( $slug ) {
+    $page = zaito_lc_fetch( 'https://herp.careers/careers/companies/' . $slug );
+    if ( '' === $page ) {
+        return null;
+    }
+    $name = preg_match( '/<title>([^<]+?) の求人/u', $page, $m ) ? trim( html_entity_decode( $m[1] ) ) : '';
+    $text = wp_strip_all_tags( preg_replace( '#<(script|style)[\s\S]*?</\1>#i', '', str_replace( '<', "\n<", $page ) ) );
+    $employees = null;
+    if ( preg_match( '/従業員数\s*\n\s*([\d,]+)/u', $text, $e ) ) {
+        $employees = (int) str_replace( ',', '', $e[1] );
+    }
+    $site = '';
+    if ( preg_match_all( '/href="(https?:\/\/[^"]+)"/', $page, $hs ) ) {
+        foreach ( $hs[1] as $h ) {
+            $h = html_entity_decode( $h );
+            if ( zaito_lc_is_company_site( $h ) ) {
+                $site = $h;
+                break;
+            }
+        }
+    }
+    return array( 'company' => $name, 'site_url' => $site, 'employees' => $employees );
+}
+
+/**
+ * HERP から集めて、営業先リストに足す。すでにリストにある会社は、会社のページを読みに行かない（相手の負担を減らすため）。
+ * 戻り値：array( 'seen' => 一覧で見た会社, 'added' => 新しく足した候補, 'known' => すでにあった会社 )
+ */
+function zaito_lc_collect_herp() {
+    $types = zaito_lc_herp_types();
+    $links = zaito_lc_herp_job_links();
+    $added = 0;
+    $known = 0;
+    $done  = 0;
+    $seen_slugs = get_option( 'zaito_lc_herp_seen', array() );
+    $seen_slugs = is_array( $seen_slugs ) ? $seen_slugs : array();
+    foreach ( $links as $slug => $info ) {
+        if ( isset( $seen_slugs[ $slug ] ) ) {
+            $known++;
+            continue; // 前に見た会社（リストに入っている）
+        }
+        if ( $done >= ZAITO_LC_MAX_COMPANIES ) {
+            break; // 残りは次の日に
+        }
+        $done++;
+        $c = zaito_lc_herp_company( $slug );
+        if ( ! $c || '' === $c['company'] ) {
+            continue;
+        }
+        $row = array(
+            'company'    => $c['company'],
+            'site_url'   => $c['site_url'],
+            'contact'    => $c['site_url'] ? zaito_lc_find_contact( $c['site_url'] ) : '',
+            'source'     => 'HERP',
+            'source_url' => $info[0],
+            'job_title'  => zaito_lc_herp_job_title( $info[0] ),
+            'size'       => zaito_lc_size( $c['employees'] ),
+            'note'       => 'HERPのフルリモート求人（' . $types[ $info[1] ] . '）から自動で追加' . ( null !== $c['employees'] ? '・従業員' . $c['employees'] . '人' : '' ),
+        );
+        if ( zaito_lc_is_listed( $c['company'] ) ) {
+            $row['note'] .= '・zaitoのまとめ求人に掲載中';
+        }
+        list( $id, $created ) = zaito_lead_upsert( $row );
+        if ( $created ) {
+            $added++;
+        } elseif ( $id ) {
+            $known++;
+        }
+        $seen_slugs[ $slug ] = current_time( 'Y-m-d' );
+    }
+    update_option( 'zaito_lc_herp_seen', $seen_slugs, false );
+    return array( 'seen' => count( $links ), 'added' => $added, 'known' => $known );
+}
+
+/** zaito のまとめ求人に、今載っている会社か。 */
+function zaito_lc_is_listed( $company ) {
+    static $listed = null;
+    if ( null === $listed ) {
+        $listed = array();
+        if ( function_exists( 'zaito_remote_jobs' ) ) {
+            foreach ( zaito_remote_jobs() as $j ) {
+                if ( ! empty( $j['company'] ) && empty( $j['closed'] ) ) {
+                    $listed[ zaito_lead_name_key( $j['company'] ) ] = true;
+                }
+            }
+        }
+    }
+    return isset( $listed[ zaito_lead_name_key( $company ) ] );
+}
+
+/** 毎日の Cron から呼ぶ。結果は1行の文字にして返し、最後の結果を管理画面用に残す。 */
+function zaito_lead_collect_run() {
+    if ( ! function_exists( 'zaito_lead_upsert' ) ) {
+        return 'leads: 営業先リストがない';
+    }
+    $h   = zaito_lc_collect_herp();
+    $msg = 'leads: HERP 見た会社 ' . $h['seen'] . '・新しい候補 ' . $h['added'] . '・既知 ' . $h['known'];
+    update_option( 'zaito_lc_last', array( 'at' => current_time( 'Y-m-d H:i' ), 'msg' => $msg ), false );
+    return $msg;
+}
