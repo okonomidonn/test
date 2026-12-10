@@ -12,7 +12,7 @@ const FIELDS: { k: LeadField; label: string; type?: string; placeholder: string;
   { k: "email", label: "メールアドレス", type: "email", placeholder: "例）taro@example.com", auto: "email" },
 ];
 
-export function HeroLeadForm({ urlLabel, urlPlaceholder }: { urlLabel?: string; urlPlaceholder?: string } = {}) {
+export function HeroLeadForm({ urlLabel, urlPlaceholder, companyLabel, companyPlaceholder, plan, idPrefix = "hero" }: { urlLabel?: string; urlPlaceholder?: string; companyLabel?: string; companyPlaceholder?: string; plan?: "hotel"; idPrefix?: string } = {}) {
   const [state, formAction, isPending] = useActionState<LeadState, FormData>(createLead, {});
 
   if (state.done) {
@@ -27,19 +27,23 @@ export function HeroLeadForm({ urlLabel, urlPlaceholder }: { urlLabel?: string; 
   return (
     <form action={formAction} noValidate className="space-y-3">
       <input type="hidden" name="kind" value="CHECK" />
+      {plan && <input type="hidden" name="plan" value={plan} />}
       <input type="text" name="fax" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
       {state.error && <p role="alert" className="rounded-md bg-rose-50 px-3 py-2 text-sm font-medium text-rose-800">{state.error}</p>}
       {FIELDS.map((f0) => {
-        const f = f0.k === "websiteUrl" ? { ...f0, label: urlLabel ?? f0.label, placeholder: urlPlaceholder ?? f0.placeholder } : f0;
+        const f =
+          f0.k === "websiteUrl" ? { ...f0, label: urlLabel ?? f0.label, placeholder: urlPlaceholder ?? f0.placeholder }
+          : f0.k === "company" ? { ...f0, label: companyLabel ?? f0.label, placeholder: companyPlaceholder ?? f0.placeholder }
+          : f0;
         const err = state.fieldErrors?.[f.k];
         return (
           <div key={f.k} className="space-y-1.5">
-            <label htmlFor={`hero-${f.k}`} className="flex items-center gap-2 text-sm font-bold text-slate-800">
+            <label htmlFor={`${idPrefix}-${f.k}`} className="flex items-center gap-2 text-sm font-bold text-slate-800">
               {f.label}
             </label>
             <div>
               <input
-                id={`hero-${f.k}`}
+                id={`${idPrefix}-${f.k}`}
                 name={f.k}
                 type={f.type ?? "text"}
                 required

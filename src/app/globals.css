@@ -135,3 +135,10 @@ body {
 .ai-scope form button[type="submit"] {
   min-height: 2.75rem;
 }
+
+/* 旅館・ホテル向けページ（/ai/hotel）のタブ切り替えと申し込みモーダルの動き */
+@keyframes hotel-fade { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes hotel-rise { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[hotel-"] { animation: none !important; }
+}
