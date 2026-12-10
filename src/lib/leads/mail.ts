@@ -1,6 +1,6 @@
 import { CONTACT } from "@/lib/contact";
 import { z } from "zod";
-import { BOOK_HEADING } from "./plans";
+import { BOOK_HEADING, HOTEL_HEADING } from "./plans";
 
 export type LeadNotice = { id: string; kind: "CHECK" | "TRIAL"; company: string; message?: string | null };
 
@@ -26,7 +26,8 @@ export async function sendLeadNotice(lead: LeadNotice, fetcher: typeof fetch = f
   const config = leadMailConfig();
   if (!config) throw new Error("mail_not_configured");
   const book = !!lead.message?.startsWith(BOOK_HEADING);
-  const kind = book ? "資料請求" : lead.kind === "TRIAL" ? "有料プランのご相談" : "無料チェック";
+  const hotel = lead.kind === "CHECK" && !!lead.message?.startsWith(HOTEL_HEADING);
+  const kind = book ? "資料請求" : hotel ? "旅館・ホテルの無料診断" : lead.kind === "TRIAL" ? "有料プランのご相談" : "無料チェック";
   const url = `${config.origin}/ai/app/leads#lead-${encodeURIComponent(lead.id)}`;
   const response = await fetcher("https://api.resend.com/emails", {
     method: "POST",

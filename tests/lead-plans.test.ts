@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LEAD_PLANS, leadLabel, leadMessage, resolveLeadPlan } from "../src/lib/leads/plans";
+import { HOTEL_HEADING, LEAD_PLANS, leadLabel, leadMessage, resolveLeadPlan } from "../src/lib/leads/plans";
 
 test("月額の希望プランは本文が空でも保存・一覧表示まで失われない", () => {
   for (const plan of ["basic", "production"] as const) {
@@ -28,4 +28,13 @@ test("資料請求は無料チェックの種別で保存し、見出しで見�
   assert.equal(LEAD_PLANS.book.kind, "CHECK");
   assert.equal(leadLabel("CHECK", stored), "資料請求");
   assert.equal(leadLabel("CHECK", "ふつうの相談"), "無料チェック");
+});
+
+test("旅館・ホテルの無料診断は無料チェックの種別で保存し、見出しで見分ける", () => {
+  const plan = resolveLeadPlan("hotel");
+  assert.equal(LEAD_PLANS[plan].kind, "CHECK");
+  assert.equal(leadMessage(plan), HOTEL_HEADING);
+  assert.equal(leadLabel("CHECK", leadMessage(plan, "露天風呂付き客室があります")), "旅館・ホテルの無料診断");
+  // 有料相談の本文がたまたま同じ見出しで始まっても、ホテルの無料診断にはしない
+  assert.equal(leadLabel("TRIAL", HOTEL_HEADING), "トライアル");
 });

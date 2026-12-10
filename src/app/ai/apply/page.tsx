@@ -25,6 +25,8 @@ export default async function ApplyPage({ searchParams }: PageProps<"/ai/apply">
   const sp = await searchParams;
   // 資料請求は専用ページ（/ai/for/jobs/book）で受け付ける
   const resolved = resolveLeadPlan(sp.plan);
+  // 旅館・ホテル向けの無料診断は、ホテル向けページのフォームで受け付ける
+  if (resolved === "hotel") redirect("/ai/hotel#apply");
   // トライアルは提供を終了したため、以前のリンク（?plan=trial）は基本プランのご相談として受け付ける
   const plan = resolved === "book" ? "check" : resolved === "trial" ? "basic" : resolved;
   // 無料診断はトップページ下のフォームで受け付ける（ログイン中の店舗からの申し込みだけ、このページを使う）

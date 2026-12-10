@@ -4,6 +4,7 @@ import { Noto_Sans_JP } from "next/font/google";
 import { auth, signOut } from "@/auth";
 import { btn } from "@/components/ai/ds";
 import { Logo } from "@/components/ai/logo";
+import { PublicNav } from "@/components/ai/public-nav";
 import { CONTACT } from "@/lib/contact";
 
 // 文章・見出し・数字はすべて Noto Sans JP（日本語は文字数が多いため先読みせず、使う文字だけ読み込む）
@@ -72,39 +73,7 @@ export default async function AiLayout({ children }: LayoutProps<"/ai">) {
               </form>
             </nav>
           ) : (
-            <>
-              <nav className="hidden items-center gap-1 lg:flex" aria-label="メインメニュー">
-                <Link href="/ai#why" className={nav}>
-                  求職者のAI利用
-                </Link>
-                <Link href="/ai#case" className={nav}>
-                  実例
-                </Link>
-                <Link href="/ai#features" className={nav}>
-                  診断の内容
-                </Link>
-                <Link href="/ai/pricing" className={nav}>
-                  料金
-                </Link>
-                <Link href="/ai#faq" className={nav}>
-                  よくある質問
-                </Link>
-              </nav>
-              <div className="ml-auto flex items-center gap-1 whitespace-nowrap sm:gap-2">
-                <Link href="/ai/apply?plan=production" className="hidden min-h-9 items-center rounded-md border border-slate-300 px-4 text-sm font-bold text-slate-800 transition hover:bg-slate-50 lg:inline-flex">
-                  ご相談
-                </Link>
-                <Link href="/ai#apply" className={`${btn("primary")} min-h-11 max-[359px]:px-2 lg:min-h-9`} aria-label="無料で診断">
-                  無料で診断
-                </Link>
-                <details className="relative lg:hidden">
-                  <summary aria-label="メニュー" className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-lg px-2 text-sm font-semibold text-slate-700 focus-visible:outline-2 focus-visible:outline-brand"><span className="hidden min-[400px]:inline">メニュー</span><span aria-hidden className="text-lg min-[400px]:ml-1">☰</span></summary>
-                  <nav aria-label="メインメニュー" className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
-                    {[["/ai#why", "求職者のAI利用"], ["/ai#case", "実例"], ["/ai#features", "診断の内容"], ["/ai/pricing", "料金"], ["/ai#faq", "よくある質問"]].map(([href, label]) => <a key={href} href={href} className="block rounded-lg px-4 py-3 text-base font-medium text-slate-800 hover:bg-blue-50">{label}</a>)}
-                  </nav>
-                </details>
-              </div>
-            </>
+            <PublicNav />
           )}
         </div>
       </header>
@@ -113,7 +82,7 @@ export default async function AiLayout({ children }: LayoutProps<"/ai">) {
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-[1fr_auto_auto] sm:gap-16 sm:px-6">
           <div>
             <Logo light />
-            <p className="mt-3 text-sm text-slate-400">求人サイト・人材サービスのAI検索対策</p>
+            <p className="mt-3 text-sm text-slate-400">求人サイト・旅館・ホテルのAI検索対策</p>
             <p className="mt-3 text-sm text-slate-400">お問い合わせ：{CONTACT.email}</p>
             <p className="mt-8 text-xs text-slate-500">© 2026 AIススメル</p>
           </div>
@@ -124,6 +93,9 @@ export default async function AiLayout({ children }: LayoutProps<"/ai">) {
             </Link>
             <Link href="/ai/pricing" className="block text-slate-400 hover:text-white">
               料金
+            </Link>
+            <Link href="/ai/hotel" className="block text-slate-400 hover:text-white">
+              旅館・ホテルのAI検索対策
             </Link>
           </nav>
           <nav aria-label="運営" className="space-y-2 text-sm">
