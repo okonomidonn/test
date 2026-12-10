@@ -21,6 +21,47 @@ const FAQ: [string, string][] = [
   ["誰が運営していますか？", "AIススメル（代表：鳥居潤）が運営しています。求人サイト向けのAI検索対策も行っていて、自社で運営する求人サイト「zaito」では、2026年10月8日〜11月4日の28日間に来た人の35.5%（1,390人中494人）がChatGPTからでした（GA4で集計。宿泊施設の実績ではありません）。"],
 ];
 
+// 料金プラン（税別）。作業の範囲は、契約の条件の「範囲を超えるとき」とそろえる
+const PLANS = [
+  {
+    name: "無料診断",
+    term: "1回",
+    price: "0",
+    unit: "円",
+    tax: "費用はかかりません",
+    lead: "今、AIにどう見えているかを知る",
+    items: ["ChatGPTで、宿の名前とエリア×目的の質問を聞く（簡易版）", "紹介されているか・情報が正しいかの結果", "最初に直す3つ", "3営業日以内にメールでお届け"],
+  },
+  {
+    name: "整備プラン",
+    term: "1回・30日間",
+    price: "25",
+    unit: "万円",
+    tax: "税込275,000円",
+    lead: "AIに選ばれる情報を、まとめて整える",
+    items: ["ChatGPTとGeminiで詳しく診断し、競合の宿と比べる", "公式サイトの主なページ5つまでの書き直し原稿（トップの一文・客室・料金とプラン・アクセス・よくある質問など）", "Googleマップと予約サイト3つまでの、情報のずれの一覧と直し方", "30日後に同じ質問で測り直し、変化をご報告"],
+    em: true,
+  },
+  {
+    name: "月額ライト",
+    term: "毎月・1か月単位",
+    price: "3",
+    unit: "万円／月",
+    tax: "税込33,000円",
+    lead: "整えた状態を、毎月測って守る",
+    items: ["毎月、同じ質問でChatGPTとGeminiを測る", "紹介されたか・選ばれたか・どのページがもとになったかを月1回ご報告", "公式サイト・地図・予約サイトの情報のずれを点検", "AIの誤った説明が見つかったら、直し方をお伝え"],
+  },
+  {
+    name: "月額スタンダード",
+    term: "毎月・1か月単位",
+    price: "5",
+    unit: "万円／月",
+    tax: "税込55,000円",
+    lead: "外での紹介を増やし、選ばれる理由を強くする",
+    items: ["月額ライトの内容すべて", "AIが参考にしている紹介記事・比較記事・観光サイトを調べ、運営元へ情報をお届け（文面は御社が確認してから送付）", "選ぶ理由を強くするページの書き直し原稿を毎月1つ"],
+  },
+];
+
 const JSON_LD = {
   "@context": "https://schema.org",
   "@graph": [
@@ -44,8 +85,9 @@ const JSON_LD = {
       description: "ChatGPT・Geminiで旅館・ホテルが理由つきで紹介されるよう、紹介のされ方を調べ、公式サイト・地図・予約サイト・紹介記事の情報を整えます。",
       offers: [
         { "@type": "Offer", name: "無料診断", price: 0, priceCurrency: "JPY" },
-        { "@type": "Offer", name: "整備プラン（1回・税別）", price: 150000, priceCurrency: "JPY" },
-        { "@type": "Offer", name: "月額プラン（月額・税別）", price: 30000, priceCurrency: "JPY" },
+        { "@type": "Offer", name: "整備プラン（1回・税別）", price: 250000, priceCurrency: "JPY" },
+        { "@type": "Offer", name: "月額ライト（月額・税別）", price: 30000, priceCurrency: "JPY" },
+        { "@type": "Offer", name: "月額スタンダード（月額・税別）", price: 50000, priceCurrency: "JPY" },
       ],
     },
     {
@@ -279,29 +321,33 @@ export function HotelLanding() {
       {/* 料金 */}
       <Section id="pricing">
         <Head title="まずは無料診断から。" desc="整えるご依頼は、結果を見てから決めてください。" />
-        <div className="mt-10 grid gap-3 lg:grid-cols-3">
-          {[
-            { name: "無料診断", price: "0", unit: "円", body: "AIでの紹介のされ方と、最初に直す3つをお届けします。" },
-            { name: "整備プラン", price: "15", unit: "万円〜", body: "1回・30日間。公式サイトの主なページの書き直し原稿、Googleマップと予約サイトの情報の点検、30日後の測り直し。", em: true },
-            { name: "月額プラン", price: "3", unit: "万円〜／月", body: "毎月の計測とご報告、情報のずれの点検、紹介記事への情報提供。" },
-          ].map((p) => (
-            <div key={p.name} className={`flex flex-col rounded-md p-7 ${p.em ? "bg-brand text-white" : "bg-[#F1F6FE] text-slate-900"}`}>
+        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {PLANS.map((p) => (
+            <div key={p.name} className={`flex flex-col rounded-md p-6 ${p.em ? "bg-brand text-white" : "bg-[#F1F6FE] text-slate-900"}`}>
               <p className="palt text-lg font-bold">{p.name}</p>
+              <p className={`mt-1 text-xs font-bold ${p.em ? "text-blue-100" : "text-slate-500"}`}>{p.term}</p>
               <div className="mt-4"><Stat value={p.price} unit={p.unit} className={p.em ? "text-white" : "text-slate-900"} /></div>
-              <p className={`mt-4 flex-1 text-sm leading-relaxed ${p.em ? "text-blue-50" : "text-slate-600"}`}>{p.body}</p>
+              <p className={`mt-1 text-xs ${p.em ? "text-blue-100" : "text-slate-500"}`}>{p.tax}</p>
+              <p className={`palt mt-4 text-sm font-bold leading-relaxed ${p.em ? "text-white" : "text-slate-800"}`}>{p.lead}</p>
+              <ul className={`mt-3 flex-1 space-y-2 text-sm leading-relaxed ${p.em ? "text-blue-50" : "text-slate-600"}`}>
+                {p.items.map((t) => (
+                  <li key={t} className="flex gap-2"><span aria-hidden className={p.em ? "text-white" : "text-brand"}>✓</span><span>{t}</span></li>
+                ))}
+              </ul>
               <ApplyTrigger className={`group mt-6 inline-flex items-center justify-between border-t pt-4 text-sm font-bold ${p.em ? "border-white/30" : "border-slate-300"}`}>まずは無料診断から<span aria-hidden className="transition group-hover:translate-x-1">→</span></ApplyTrigger>
             </div>
           ))}
         </div>
+        <p className="mt-3 text-sm text-slate-600">月額プランは、整備プランで情報を整えたあとに始めるのがおすすめです。整えずに測り続けても、変化が出にくいためです。</p>
         <div className="mt-8 grid gap-3 lg:grid-cols-2">
           <div className="rounded-lg p-6 ring-1 ring-slate-200">
             <p className="font-bold text-slate-900">料金の内訳</p>
             <dl className="mt-3 divide-y divide-slate-200 text-sm">
               {[
                 ["初期費用", "なし"],
-                ["整備プラン", "150,000円〜（税込165,000円〜）・1回のみ"],
-                ["月額プラン", "30,000円〜／月（税込33,000円〜）"],
-                ["料金に含むもの", "AIでの計測とご報告、書き直した原稿、地図・予約サイトの点検、紹介記事の運営元への情報提供"],
+                ["整備プラン", "250,000円（税込275,000円）・1回のみ"],
+                ["月額ライト", "30,000円／月（税込33,000円）"],
+                ["月額スタンダード", "50,000円／月（税込55,000円）"],
                 ["料金に含まないもの", "ホームページへの反映作業、写真の撮影、広告費、予約サイトの掲載料"],
               ].map(([k, v]) => (
                 <div key={k} className="grid gap-1 py-3 sm:grid-cols-[8rem_1fr] sm:gap-4">
@@ -316,8 +362,8 @@ export function HotelLanding() {
             <dl className="mt-3 divide-y divide-slate-200 text-sm">
               {[
                 ["整備プラン", "1回きりの契約です。自動で更新されることはありません。"],
-                ["月額プラン", "1か月単位で、最低契約期間はありません。当月20日までにご連絡いただくと、当月末で終了します。"],
-                ["お見積もり", "客室数やページ数によって、無料診断のあとにお出しします。合意なしに費用が発生することはありません。"],
+                ["月額プラン", "ライト・スタンダードとも1か月単位で、最低契約期間はありません。当月20日までにご連絡いただくと、当月末で終了します。プランの変更は翌月から。"],
+                ["範囲を超えるとき", "客室が50室を超える宿や、書き直すページが6ページ以上になるときは、先にお見積もりをお出しします。合意なしに費用が発生することはありません。"],
                 ["お支払い", "銀行振込（請求書払い・前払い）"],
               ].map(([k, v]) => (
                 <div key={k} className="grid gap-1 py-3 sm:grid-cols-[8rem_1fr] sm:gap-4">
