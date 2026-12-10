@@ -2,7 +2,7 @@
 """
 営業先リストの「送信OK」の会社から、送るためのファイルを作る（2026-12-10）。
 - メールの会社 → sales/mail/{日付}_HERP_メール.json（.github/workflows/send-sales-mail.yml で info@ から送る）
-- フォームの会社 → sales/ClaudeInChrome用_送信の指示_{日付}_HERP.md（PCの Claude in Chrome で送る）
+- フォームの会社 → sales/forms/{日付}_HERP.json（自動送信）と sales/ClaudeInChrome用_送信の指示_{日付}_HERP.md（自動で送れなかった会社を PC の Claude in Chrome で送る）
 文面は sales/営業文_2026-12_v5_成果報酬3万円.md の B'（まだ zaito に載せていない会社向け）。
 使い方：python3 make_send_files.py rows.json 2026-12-10
 rows.json は prod-leads-import.yml の approve_export が出す LEAD 行を JSON の配列にしたもの。
@@ -72,4 +72,10 @@ for i, r in enumerate(form, 1):
     out.append('本文：\n```\n' + body(r, False) + '```\n')
 out.append('---ここまで---')
 open(f'sales/ClaudeInChrome用_送信の指示_{date}_HERP{len(form)}社.md', 'w', encoding='utf-8').write('\n'.join(out) + '\n')
+
+# フォームの自動送信（scripts/form_sender/send_forms.js・.github/workflows/send-forms.yml）用の一覧。
+import os
+os.makedirs('sales/forms', exist_ok=True)
+json.dump([{'id': r['id'], 'company': r['company'], 'url': r['contact'], 'subject': SUBJECT, 'body': body(r, False)} for r in form],
+          open(f'sales/forms/{date}_HERP.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print('メール', len(mail), 'フォーム', len(form))

@@ -1,0 +1,106 @@
+name: Send forms (営業の問い合わせフォームに自動で送る)
+
+# 2026-12-10 運営者の依頼（PC の Claude in Chrome を使わずに、フォームへの営業を自動で送る）。Claude は使わない。
+# scripts/form_sender/send_forms.js で、sales/forms/ の一覧の会社のフォームに文面を入れて送る。
+# - mode=dry：入力まで行い、送信は押さない。入力した画面の写真を「Artifacts」に残す（確認用）。
+# - mode=send：送る。送った会社は本番の営業先リストで「送信済み」、営業お断りの会社は「送らない」にする。
+#   止まった会社（ロボット確認・埋められない必須の欄など）は「送信OK」のまま残し、メモに理由を書く（PC の Chrome に回す）。
+# - 電話番号が必須のフォームには、リポジトリの Secret「ZAITO_SALES_TEL」を使う（なければ、その会社は止まる）。
+# - 手で動かすときだけ動く（push では送らない）。
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "sales/forms/ の中のファイル名（例 2026-12-10_HERP.json）"
+        required: true
+      mode:
+        description: "dry（入力まで・送らない）/ send（送る）"
+        required: true
+        default: dry
+      name:
+        description: "本文の〇〇とお名前の欄に入れる名前（姓と名のあいだに空白）"
+        required: true
+      limit:
+        description: "何社まで（空なら全部）"
+        required: false
+        default: ""
+
+concurrency:
+  group: send-forms
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      MODE: ${{ inputs.mode }}
+      ZFILE: ${{ inputs.file }}
+      ZNAME: ${{ inputs.name }}
+      ZLIMIT: ${{ inputs.limit }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Playwright
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.63.0 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+      - name: Fill (and send) the forms
+        env:
+          ZAITO_SALES_TEL: ${{ secrets.ZAITO_SALES_TEL }}
+        run: |
+          case "$ZFILE" in */*|*..*) echo "ファイル名だけを入れてください"; exit 1;; esac
+          test -f "sales/forms/$ZFILE" || { echo "sales/forms/$ZFILE がない"; exit 1; }
+          [ -n "$ZAITO_SALES_TEL" ] || echo "（電話番号の Secret がないので、電話番号が必須のフォームは止まります）"
+          LIMIT_ARG=""; [ -n "$ZLIMIT" ] && LIMIT_ARG="--limit $ZLIMIT"
+          NODE_PATH=/tmp/pw/node_modules node scripts/form_sender/send_forms.js "sales/forms/$ZFILE" --mode "$MODE" --name "$ZNAME" $LIMIT_ARG --out form-results
+      - name: Keep screenshots and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: form-results
+          path: form-results
+          retention-days: 14
+      - name: Set up SSH
+        if: env.MODE == 'send'
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+      - name: Update the lead list on production
+        if: env.MODE == 'send'
+        run: |
+          base64 -w0 form-results/results.json > /tmp/res.b64
+          cat > /tmp/upd.php <<'PHP'
+          <?php
+          $rows = json_decode( base64_decode( trim( (string) file_get_contents( '/tmp/zaito_form_res.b64' ) ) ), true );
+          @unlink( '/tmp/zaito_form_res.b64' );
+          if ( 'zaito-work.com' !== wp_parse_url( home_url(), PHP_URL_HOST ) || ! function_exists( 'zaito_lead_set_status' ) ) { echo "本番の営業先リストがないので更新しない\n"; exit( 0 ); }
+          $c = array();
+          foreach ( (array) $rows as $r ) {
+              $id = (int) ( $r['id'] ?? 0 );
+              if ( ! $id || 'zaito_lead' !== get_post_type( $id ) ) continue;
+              $note = zaito_lead_get( $id, 'note' );
+              $today = current_time( 'Y-m-d' );
+              if ( '送った' === $r['result'] ) {
+                  zaito_lead_set_status( $id, 'sent' );
+                  update_post_meta( $id, '_zl_note', trim( $note . "\n" . $today . ' フォームから自動で送信' ) );
+              } elseif ( '送らなかった' === $r['result'] ) {
+                  zaito_lead_set_status( $id, 'skip' );
+                  update_post_meta( $id, '_zl_note', trim( $note . "\n" . $today . ' 送らなかった：' . $r['reason'] ) );
+              } else {
+                  update_post_meta( $id, '_zl_note', trim( $note . "\n" . $today . ' 自動送信で止まった：' . $r['reason'] ) );
+              }
+              $c[ $r['result'] ] = ( $c[ $r['result'] ] ?? 0 ) + 1;
+          }
+          echo "営業先リストを更新: " . json_encode( $c, JSON_UNESCAPED_UNICODE ) . "\n";
+          echo "いまの営業先リスト: " . json_encode( zaito_lead_counts(), JSON_UNESCAPED_UNICODE ) . "\n";
+          PHP
+          sed -i 's/^          //' /tmp/upd.php
+          SSHC="ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }}"
+          $SSHC "umask 077; cat > /tmp/zaito_form_res.b64" < /tmp/res.b64
+          $SSHC "wp --path=zaito-work.com/public_html eval-file -" < /tmp/upd.php
