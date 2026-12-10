@@ -8,6 +8,12 @@ name: Send forms (営業の問い合わせフォームに自動で送る)
 # - 電話番号が必須のフォームには、リポジトリの Secret「ZAITO_SALES_TEL」を使う（なければ、その会社は止まる）。
 # - 手で動かすときだけ動く（push では送らない）。
 on:
+  # push では何もしない（GitHubにこのワークフローを登録するためだけ。下の if で止める）。
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/send-forms.yml"
   workflow_dispatch:
     inputs:
       file:
@@ -31,6 +37,7 @@ concurrency:
 
 jobs:
   send:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
