@@ -1,0 +1,77 @@
+name: Prod app remind (録画面接が途中の応募者に、続きのお願いを1通送る)
+
+# 2026-12-10 運営者の依頼（Sales Link Japan に応募した人が、録画面接を0/5問で止めている）。
+# 指定した応募が「録画面接の途中」のときだけ、応募した学生に1通送る（inc/direct.php の zaito_direct_mail_student）。
+# ボタンは、その応募のやりとりの画面を開くログインリンク（3日有効）。画面の「動画で質問に答える」から続きに進める。
+# - push と mode=check のときは送らない（応募の状態と、送れるかだけを出す）。mode=send のときだけ送る。
+# - 同じ応募には2回送らない（送ったら応募に remind_sent の印を付ける）。
+# - 名前やメールアドレスはログに出さない。
+on:
+  workflow_dispatch:
+    inputs:
+      app_id:
+        description: "応募の番号（prod-apps-check の「応募552」なら 552）"
+        required: true
+      mode:
+        description: "check（確かめるだけ）/ send（送る）"
+        required: true
+        default: check
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/prod-app-remind.yml"
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'check' }}
+      APP_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.app_id || '552' }}
+    steps:
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+      - name: Run on production
+        run: |
+          cat > /tmp/run.php <<'PHP'
+          <?php
+          $app  = (int) getenv( 'ZAPP' );
+          $mode = getenv( 'ZMODE' ) ?: 'check';
+          if ( 'zaito-work.com' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) { echo "本番ではないので中止\n"; exit( 1 ); }
+          if ( 'zaito_application' !== get_post_type( $app ) ) { echo "応募{$app} が見つからない\n"; exit( 1 ); }
+          $job    = get_post( (int) get_post_meta( $app, 'job_id', true ) );
+          $status = function_exists( 'zaito_video_status' ) ? zaito_video_status( $app ) : '';
+          $done   = function_exists( 'zaito_video_answered_count' ) ? zaito_video_answered_count( $app ) : 0;
+          $total  = function_exists( 'zaito_video_questions' ) ? count( zaito_video_questions( $app ) ) : 0;
+          $me     = (int) get_post_meta( $app, 'interest_id', true );
+          echo "応募{$app}：" . ( $job ? $job->post_title : '?' ) . "　録画面接 {$status}（{$done}/{$total}問）　メールアドレス " . ( get_post_meta( $me, 'email', true ) ? 'あり' : 'なし' ) . "\n";
+          if ( 'pending' !== $status ) { echo "録画面接の途中ではないので送らない\n"; exit( 0 ); }
+          if ( get_post_meta( $app, 'remind_sent', true ) ) { echo "すでに " . get_post_meta( $app, 'remind_sent', true ) . " に送っているので送らない\n"; exit( 0 ); }
+          if ( 'send' !== $mode ) { echo "確かめるだけ（MODE={$mode}）。送っていない\n"; exit( 0 ); }
+          $company = zaito_company_name( (int) get_post_meta( $app, 'company_id', true ) );
+          $name    = trim( (string) get_post_meta( $app, 'applicant_name', true ) );
+          $title   = $job ? $job->post_title : '';
+          zaito_direct_mail_student(
+              $app,
+              '【zaito】録画面接の続きのお願い（' . $company . '）',
+              '録画面接の続きのお願い',
+              ( $name ? $name . "さん\n\n" : '' )
+                  . 'zaito運営事務局です。' . get_the_date( 'n月j日', $app ) . 'に「' . $title . '」（' . $company . "）にご応募いただき、ありがとうございます。\n\n"
+                  . 'この求人は、' . $total . 'つの質問に動画で答えていただいた時点で、応募が' . $company . "に届きます。現在、動画の回答がまだのため、応募は企業に届いていません。\n\n"
+                  . '下のボタンから応募の画面を開き、「動画で質問に答える」から続きに進めます（全' . $total . "問・約5分。スマートフォンでも答えられます）。\n"
+                  . 'ご不明な点があれば、このメールにご返信ください。',
+              '応募の画面を開く'
+          );
+          update_post_meta( $app, 'remind_sent', current_time( 'Y-m-d H:i' ) );
+          echo "送った（" . current_time( 'Y-m-d H:i' ) . "）\n";
+          PHP
+          sed -i 's/^          //' /tmp/run.php
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "ZAPP=$APP_ID ZMODE=$MODE wp --path=zaito-work.com/public_html eval-file -" < /tmp/run.php
