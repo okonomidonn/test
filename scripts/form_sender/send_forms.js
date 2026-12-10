@@ -108,7 +108,7 @@ function valueFor(desc, type, subject, body) {
   if (type === 'url' || /url|ホームページ|ウェブサイト|website|サイト/i.test(d)) return SITE;
   if (/部署|所属|department|division|\bdept?\b/i.test(d)) return '運営';
   if (/役職|肩書|position|job.?title|\bpos\b|部長|課長/i.test(d)) return '代表';
-  if (/件名|タイトル|subject|題名|^title\b|\btitle$/i.test(d) && !/job.?title|役職/i.test(d)) return subject;
+  if (/件名|タイトル|subject|題名|表題|^title\b|\btitle$/i.test(d) && !/job.?title|役職/i.test(d)) return subject;
   if (/(フリガナ|ふりがな|カナ|かな|kana)/i.test(d)) {
     const hira = /ふりがな|ひらがな/.test(d);
     if (/(セイ|せい|姓|last|family)/i.test(d)) return hira ? toHira(KANA_LAST) : KANA_LAST;
@@ -135,6 +135,10 @@ const CHOICE = [/その他|その他のお問い?合わ?せ|other/i, /(ご)?提�
 
 async function chooseSelect(sel, desc) {
   const opts = await sel.evaluate((s) => [...s.options].map((o, i) => ({ i, t: o.text.trim(), v: o.value, disabled: o.disabled })));
+  if (desc && /都道府県|prefecture/i.test(desc)) {
+    const tk = opts.find((x) => /^東京都?$/.test(x.t));
+    if (tk) { await sel.selectOption({ index: tk.i }); return tk.t; }
+  }
   if (desc && COUNTRY.test(desc)) {
     const jp = opts.find((x) => /^(日本|Japan)$/i.test(x.t));
     if (jp) { await sel.selectOption({ index: jp.i }); return jp.t; }
