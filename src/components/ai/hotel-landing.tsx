@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { HeroLeadForm } from "@/components/ai/hero-lead-form";
-import { Faq, Head, Section, Stat } from "@/components/ai/lp";
+import { ApplyDialog, ApplyTrigger, FaqCards, SegmentTabs } from "@/components/ai/hotel-ui";
+import { Head, Section, Stat } from "@/components/ai/lp";
 
 // 旅館・ホテル専門のAIススメル（/ai/hotel）。見た目は求人サイト向けのトップ（jobs-landing）と同じきまりで作る。
 // 数字は出典を確かめたものだけを載せ、宿泊に限らない数字はそう書く。やり方の細部や回数は書かない。
@@ -17,14 +18,24 @@ const FAQ: [string, string][] = [
   ["必ずAIに紹介されるようになりますか？", "AIでの表示や順位、予約数の保証はできません。AIの答えは毎回変わるため、同じ条件で測り直し、変化を数字でご報告します。"],
   ["効果が出るまで、どれくらいかかりますか？", "AIや検索に反映されるまで、数週間〜数か月かかります。整えたあとも、毎月測りながら進めることをおすすめしています。"],
   ["支払い方法は？", "銀行振込（請求書払い・前払い）です。詳しくは特定商取引法に基づく表記をご覧ください。"],
+  ["誰が運営していますか？", "AIススメル（代表：鳥居潤）が運営しています。求人サイト向けのAI検索対策も行っていて、自社で運営する求人サイト「zaito」では、2026年10月8日〜11月4日の28日間に来た人の35.5%（1,390人中494人）がChatGPTからでした（GA4で集計。宿泊施設の実績ではありません）。"],
 ];
 
 const JSON_LD = {
   "@context": "https://schema.org",
   "@graph": [
     {
+      "@type": "Organization",
+      "@id": "https://www.aisusumeru.com/#org",
+      name: "AIススメル",
+      url: "https://www.aisusumeru.com/ai",
+      logo: "https://www.aisusumeru.com/icon.png",
+      email: "info@aisusumeru.com",
+      founder: { "@type": "Person", name: "鳥居潤" },
+    },
+    {
       "@type": "Service",
-      name: "旅館・ホテルのAI検索対策",
+      name: "AIススメル for ホテル（旅館・ホテルのAI検索対策）",
       serviceType: "AI検索対策（GEO・LLMO）",
       provider: { "@id": "https://www.aisusumeru.com/#org" },
       areaServed: "JP",
@@ -77,7 +88,7 @@ function AnswerMock() {
 function ApplyButtons() {
   return (
     <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-      <Link href="/ai/hotel#apply" className="inline-flex min-h-14 items-center justify-center gap-3 rounded-md bg-white px-8 text-lg font-bold text-brand shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition hover:bg-blue-50">無料で診断する<span aria-hidden>→</span></Link>
+      <ApplyTrigger className="group inline-flex min-h-14 items-center justify-center gap-3 rounded-md bg-white px-8 text-lg font-bold text-brand shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition hover:-translate-y-0.5 hover:bg-blue-50">無料で診断する<span aria-hidden className="transition group-hover:translate-x-1">→</span></ApplyTrigger>
       <Link href="/ai/hotel#check" className="inline-flex min-h-14 items-center justify-center rounded-md border border-white/60 px-8 font-bold text-white transition hover:bg-white/10">診断でわかること</Link>
     </div>
   );
@@ -99,6 +110,7 @@ export function HotelLanding() {
               <span className="whitespace-nowrap">AIで選ばれる時代へ。</span>
             </h1>
             <p className="palt mt-6 text-lg font-bold leading-relaxed text-blue-50 sm:text-xl">ChatGPTに、理由つきで紹介される宿へ。</p>
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-blue-100 sm:text-base">AIススメル for ホテルは、旅館・ホテルの公式サイト・Googleマップ・予約サイト・紹介記事の情報を整え、ChatGPTやGeminiで「エリア×目的」の質問に御社の宿が紹介されるようにするサービスです。</p>
             <ApplyButtons />
             <p className="mt-5 text-sm text-blue-100">入力は1分　｜　公式サイトのURLだけ　｜　3営業日以内にお届け</p>
           </div>
@@ -167,9 +179,13 @@ export function HotelLanding() {
       {/* 整えること */}
       <Section id="fix" tone="soft">
         <Head title={<>AIが紹介したくなる情報を、<br />そろえる。</>} desc="記事をたくさん増やすのではなく、今ある公式サイトと、外での紹介のされ方を整えます。" />
-        <div className="mt-12 space-y-3">
-          {/* 1. 一文で伝える */}
-          <div className="grid items-center gap-8 rounded-md bg-white p-7 sm:p-10 lg:grid-cols-[1fr_1.1fr]">
+        <div className="mt-10">
+          <SegmentTabs
+            tabs={[
+          {
+            label: "一文で伝える",
+            panel: (
+          <div className="grid min-h-[20rem] items-center gap-8 rounded-lg bg-white p-7 ring-1 ring-slate-200 sm:p-10 lg:grid-cols-[1fr_1.1fr]">
             <div>
               <p className="palt text-2xl font-bold text-slate-900">どんな宿か、一文で伝わるように</p>
               <p className="mt-3 leading-relaxed text-slate-700">AIは、質問の条件に合う宿を選んで紹介します。場所・特徴・向いているお客さまがはっきり書かれていないと、どの質問にも選ばれません。</p>
@@ -192,9 +208,12 @@ export function HotelLanding() {
               <p className="text-xs text-slate-500">架空の宿の例です。</p>
             </div>
           </div>
-
-          {/* 2. 数字と事実を文字で */}
-          <div className="grid items-center gap-8 rounded-md bg-white p-7 sm:p-10 lg:grid-cols-[1fr_1.1fr]">
+            ),
+          },
+          {
+            label: "数字を文章で",
+            panel: (
+          <div className="grid min-h-[20rem] items-center gap-8 rounded-lg bg-white p-7 ring-1 ring-slate-200 sm:p-10 lg:grid-cols-[1fr_1.1fr]">
             <div>
               <p className="palt text-2xl font-bold text-slate-900">数字と事実を、文章で書く</p>
               <p className="mt-3 leading-relaxed text-slate-700">写真や画像の中の文字は、AIが読み取れないことがあります。客室の広さや定員、温泉、アクセス、食事、子どもやペットの受け入れを、ページの文章で書きます。</p>
@@ -214,9 +233,12 @@ export function HotelLanding() {
               ))}
             </dl>
           </div>
-
-          {/* 3. 地図・予約サイトとそろえる */}
-          <div className="grid items-center gap-8 rounded-md bg-white p-7 sm:p-10 lg:grid-cols-[1fr_1.1fr]">
+            ),
+          },
+          {
+            label: "地図・予約サイト",
+            panel: (
+          <div className="grid min-h-[20rem] items-center gap-8 rounded-lg bg-white p-7 ring-1 ring-slate-200 sm:p-10 lg:grid-cols-[1fr_1.1fr]">
             <div>
               <p className="palt text-2xl font-bold text-slate-900">地図・予約サイトの情報もそろえる</p>
               <p className="mt-3 leading-relaxed text-slate-700">AIは、Googleマップのプロフィールや予約サイトの情報も答えのもとにします。公式サイトとずれていたり、古いままだったりする所を見つけて直します。</p>
@@ -227,9 +249,12 @@ export function HotelLanding() {
               ))}
             </ul>
           </div>
-
-          {/* 4. 外での紹介 */}
-          <div className="grid items-center gap-8 rounded-md bg-white p-7 sm:p-10 lg:grid-cols-[1fr_1.1fr]">
+            ),
+          },
+          {
+            label: "紹介記事",
+            panel: (
+          <div className="grid min-h-[20rem] items-center gap-8 rounded-lg bg-white p-7 ring-1 ring-slate-200 sm:p-10 lg:grid-cols-[1fr_1.1fr]">
             <div>
               <p className="palt text-2xl font-bold text-slate-900">紹介記事に、正しく載るように</p>
               <p className="mt-3 leading-relaxed text-slate-700">AIは、宿の比較記事やまとめ記事も読んで答えをつくります。そこに御社の宿が正しく載るよう、運営元への情報提供を進めます。掲載するかどうかは各媒体の判断です。</p>
@@ -243,6 +268,10 @@ export function HotelLanding() {
               </ul>
             </div>
           </div>
+            ),
+          },
+            ]}
+          />
         </div>
         <p className="mt-4 text-xs leading-relaxed text-slate-500">偽の口コミや、広告と分からない宣伝（ステルスマーケティング）は一切行いません。御社の名前で外に出るものは、すべて事前にご確認いただきます。</p>
       </Section>
@@ -260,10 +289,46 @@ export function HotelLanding() {
               <p className="palt text-lg font-bold">{p.name}</p>
               <div className="mt-4"><Stat value={p.price} unit={p.unit} className={p.em ? "text-white" : "text-slate-900"} /></div>
               <p className={`mt-4 flex-1 text-sm leading-relaxed ${p.em ? "text-blue-50" : "text-slate-600"}`}>{p.body}</p>
+              <ApplyTrigger className={`group mt-6 inline-flex items-center justify-between border-t pt-4 text-sm font-bold ${p.em ? "border-white/30" : "border-slate-300"}`}>まずは無料診断から<span aria-hidden className="transition group-hover:translate-x-1">→</span></ApplyTrigger>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-xs leading-relaxed text-slate-500">価格は税別です。客室数やページ数によって、無料診断のあとにお見積もりをお出しします。合意なしに費用が発生することはありません。AIでの表示・順位や予約数を保証するものではありません。</p>
+        <div className="mt-8 grid gap-3 lg:grid-cols-2">
+          <div className="rounded-lg p-6 ring-1 ring-slate-200">
+            <p className="font-bold text-slate-900">料金の内訳</p>
+            <dl className="mt-3 divide-y divide-slate-200 text-sm">
+              {[
+                ["初期費用", "なし"],
+                ["整備プラン", "150,000円〜（税込165,000円〜）・1回のみ"],
+                ["月額プラン", "30,000円〜／月（税込33,000円〜）"],
+                ["料金に含むもの", "AIでの計測とご報告、書き直した原稿、地図・予約サイトの点検、紹介記事の運営元への情報提供"],
+                ["料金に含まないもの", "ホームページへの反映作業、写真の撮影、広告費、予約サイトの掲載料"],
+              ].map(([k, v]) => (
+                <div key={k} className="grid gap-1 py-3 sm:grid-cols-[8rem_1fr] sm:gap-4">
+                  <dt className="font-bold text-slate-500">{k}</dt>
+                  <dd className="text-slate-800">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div className="rounded-lg p-6 ring-1 ring-slate-200">
+            <p className="font-bold text-slate-900">契約の条件</p>
+            <dl className="mt-3 divide-y divide-slate-200 text-sm">
+              {[
+                ["整備プラン", "1回きりの契約です。自動で更新されることはありません。"],
+                ["月額プラン", "1か月単位で、最低契約期間はありません。当月20日までにご連絡いただくと、当月末で終了します。"],
+                ["お見積もり", "客室数やページ数によって、無料診断のあとにお出しします。合意なしに費用が発生することはありません。"],
+                ["お支払い", "銀行振込（請求書払い・前払い）"],
+              ].map(([k, v]) => (
+                <div key={k} className="grid gap-1 py-3 sm:grid-cols-[8rem_1fr] sm:gap-4">
+                  <dt className="font-bold text-slate-500">{k}</dt>
+                  <dd className="text-slate-800">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+        <p className="mt-3 text-xs leading-relaxed text-slate-500">価格は税別です。AIでの表示・順位や予約数を保証するものではありません。</p>
       </Section>
 
       {/* お申し込みの流れ */}
@@ -288,9 +353,7 @@ export function HotelLanding() {
       <Section id="faq">
         <div className="grid gap-10 lg:grid-cols-[0.6fr_1.4fr]">
           <Head title="よくある質問" />
-          <div className="[&>div]:mt-0">
-            <Faq items={FAQ} />
-          </div>
+          <FaqCards items={FAQ} />
         </div>
       </Section>
 
@@ -298,9 +361,10 @@ export function HotelLanding() {
       <Section id="apply" tone="navy">
         <Head light center title="3営業日以内に、診断結果をお送りします。" desc="宿の公式サイトのURLを送るだけ。資料の準備も、費用もいりません。" />
         <div className="mx-auto mt-10 max-w-xl rounded-md bg-white p-6 text-slate-900 shadow-[0_24px_60px_rgba(0,0,0,0.25)] sm:p-8">
-          <HeroLeadForm plan="hotel" companyLabel="宿の名前（会社名）" companyPlaceholder="例）ススメル旅館" urlLabel="宿の公式サイトのURL" urlPlaceholder="例）https://example-ryokan.jp" />
+          <HeroLeadForm idPrefix="apply" plan="hotel" companyLabel="宿の名前（会社名）" companyPlaceholder="例）ススメル旅館" urlLabel="宿の公式サイトのURL" urlPlaceholder="例）https://example-ryokan.jp" />
         </div>
       </Section>
+      <ApplyDialog />
     </div>
   );
 }

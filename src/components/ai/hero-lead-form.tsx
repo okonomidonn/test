@@ -12,7 +12,7 @@ const FIELDS: { k: LeadField; label: string; type?: string; placeholder: string;
   { k: "email", label: "メールアドレス", type: "email", placeholder: "例）taro@example.com", auto: "email" },
 ];
 
-export function HeroLeadForm({ urlLabel, urlPlaceholder, companyLabel, companyPlaceholder, plan }: { urlLabel?: string; urlPlaceholder?: string; companyLabel?: string; companyPlaceholder?: string; plan?: "hotel" } = {}) {
+export function HeroLeadForm({ urlLabel, urlPlaceholder, companyLabel, companyPlaceholder, plan, idPrefix = "hero" }: { urlLabel?: string; urlPlaceholder?: string; companyLabel?: string; companyPlaceholder?: string; plan?: "hotel"; idPrefix?: string } = {}) {
   const [state, formAction, isPending] = useActionState<LeadState, FormData>(createLead, {});
 
   if (state.done) {
@@ -38,12 +38,12 @@ export function HeroLeadForm({ urlLabel, urlPlaceholder, companyLabel, companyPl
         const err = state.fieldErrors?.[f.k];
         return (
           <div key={f.k} className="space-y-1.5">
-            <label htmlFor={`hero-${f.k}`} className="flex items-center gap-2 text-sm font-bold text-slate-800">
+            <label htmlFor={`${idPrefix}-${f.k}`} className="flex items-center gap-2 text-sm font-bold text-slate-800">
               {f.label}
             </label>
             <div>
               <input
-                id={`hero-${f.k}`}
+                id={`${idPrefix}-${f.k}`}
                 name={f.k}
                 type={f.type ?? "text"}
                 required

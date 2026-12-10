@@ -36,7 +36,18 @@ export function PublicNav() {
             ご相談
           </Link>
         )}
-        <Link href={site.apply} className={`${btn("primary")} min-h-11 max-[359px]:px-2 lg:min-h-9`} aria-label="無料で診断">
+        <Link
+          href={site.apply}
+          className={`${btn("primary")} min-h-11 max-[359px]:px-2 lg:min-h-9`}
+          aria-label="無料で診断"
+          onClick={(e) => {
+            // ホテル向けページでは、申し込みのモーダルがあればそれを開く
+            const d = site === HOTEL ? (document.getElementById("hotel-apply-dialog") as HTMLDialogElement | null) : null;
+            if (!d?.showModal) return;
+            e.preventDefault();
+            d.showModal();
+          }}
+        >
           無料で診断
         </Link>
         <details className="relative lg:hidden">
