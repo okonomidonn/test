@@ -160,6 +160,8 @@ function shouldIgnore_(m) {
 }
 
 function isAuto_(m) {
+  // 一斉配信のメール（メルマガ・セミナー案内など）には、配信停止の印（List-Unsubscribe）が付いている。返事として数えない。
+  if (m.getHeader('List-Unsubscribe')) return true;
   var from = m.getFrom().toLowerCase();
   if (CONFIG.autoSenders.some(function (s) { return from.indexOf(s) !== -1; })) return true;
   var text = (m.getSubject() || '') + '\n' + m.getPlainBody().slice(0, 600);
