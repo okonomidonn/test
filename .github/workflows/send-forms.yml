@@ -61,6 +61,22 @@ jobs:
           [ -n "$ZAITO_SALES_TEL" ] || echo "（電話番号の Secret がないので、電話番号が必須のフォームは止まります）"
           LIMIT_ARG=""; [ -n "$ZLIMIT" ] && LIMIT_ARG="--limit $ZLIMIT"
           NODE_PATH=/tmp/pw/node_modules node scripts/form_sender/send_forms.js "sales/forms/$ZFILE" --mode "$MODE" --name "$ZNAME" $LIMIT_ARG --out form-results
+      - name: Hide the phone number in the results
+        # リポジトリは公開なので、残すファイルに電話番号を入れない（念のため、もう一度消す）
+        if: always()
+        env:
+          ZAITO_SALES_TEL: ${{ secrets.ZAITO_SALES_TEL }}
+        run: |
+          [ -f form-results/results.json ] || exit 0
+          python3 -c "
+          import os,re
+          d=re.sub(r'\D','',os.environ.get('ZAITO_SALES_TEL',''))
+          p='form-results/results.json'
+          s=open(p,encoding='utf-8').read()
+          if d:
+              s=re.sub('[-ー－‐ ]?'.join(d),'（電話番号）',s)
+          open(p,'w',encoding='utf-8').write(s)
+          "
       - name: Keep screenshots and results
         if: always()
         uses: actions/upload-artifact@v4

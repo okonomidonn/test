@@ -96,8 +96,9 @@ async function isRequired(el, desc) {
 }
 
 /** 1つの欄に入れる値を決める。決められなければ null。 */
-function valueFor(desc, type, subject, body) {
+function valueFor(desc, type, subject, body, attr = '') {
   const d = desc;
+  const a = String(attr || '').toLowerCase();
   if (type === 'email' || /メール|e-?mail|mail/i.test(d)) return EMAIL;
   if (type === 'tel' || /電話|tel|phone|携帯/i.test(d)) {
     if (!TEL) return null;
@@ -105,8 +106,16 @@ function valueFor(desc, type, subject, body) {
     return /ハイフン(なし|無し|不要|を?入れず)|数字のみ|半角数字/.test(d) ? TEL.replace(/[-ー－‐]/g, '') : TEL;
   }
   if (/郵便|〒|zip|postal|住所|address|都道府県|市区町村|番地/i.test(d)) return null; // 住所は入れない（運営者の判断）
+  // 欄の内部の名前（name・id・autocomplete）がはっきりしていれば、それを先に使う（見出しの文字がまわりの欄に混ざることがあるため）
+  if (a && !/kana|furigana|hurigana|yomi/.test(a)) {
+    if (/(^|[^a-z])(last_?name|family_?name|lname|sei)([^a-z]|$)|lastname|family-name/.test(a)) return LAST;
+    if (/(^|[^a-z])(first_?name|given_?name|fname|mei)([^a-z]|$)|firstname|given-name/.test(a)) return FIRST;
+    if (/company|corporate|organi[sz]ation|cpname|kaisha|kigyou/.test(a) && !/name_?kana|kana/.test(a)) return COMPANY;
+    if (/department|division|busho|(^|[^a-z])dept?([^a-z]|$)/.test(a)) return '運営';
+    if (/job_?title|position|yakushoku|(^|[^a-z])pos([^a-z]|$)/.test(a)) return '代表';
+  }
   if (type === 'url' || /url|ホームページ|ウェブサイト|website|サイト/i.test(d)) return SITE;
-  if (/部署|所属|department|division|\bdept?\b/i.test(d)) return '運営';
+  if (/部署|所属|department|division|\bdept?\b/i.test(d) && !/会社|社名/.test(d)) return '運営';
   if (/役職|肩書|position|job.?title|\bpos\b|部長|課長/i.test(d)) return '代表';
   if (/件名|タイトル|subject|題名|表題|^title\b|\btitle$/i.test(d) && !/job.?title|役職/i.test(d)) return subject;
   if (/(フリガナ|ふりがな|カナ|かな|kana)/i.test(d)) {
@@ -184,6 +193,28 @@ async function pickSubFormLink(page) {
   return null;
 }
 
+/**
+ * 画面の写真を撮る。電話番号は写さない（写真は GitHub に残り、リポジトリは公開のため）。
+ * 入力欄は黒く塗り、確認画面などの文字は ●●● に置き換えてから撮る（入力した値そのものは変えない）。
+ */
+async function safeShot(page, shot) {
+  const digits = TEL ? TEL.replace(/\D/g, '') : '';
+  const masks = [];
+  if (digits) {
+    for (const fr of page.frames()) {
+      await fr.evaluate((dg) => {
+        const same = (v) => (v || '').replace(/\D/g, '').includes(dg);
+        document.querySelectorAll('input, textarea').forEach((e) => { if (same(e.value)) e.setAttribute('data-zaito-mask', '1'); });
+        const w = document.createTreeWalker(document.body || document, NodeFilter.SHOW_TEXT);
+        const re = new RegExp(dg.split('').join('[-ー－‐\\s]?'), 'g');
+        for (let n = w.nextNode(); n; n = w.nextNode()) { if (re.test(n.nodeValue)) { n.nodeValue = n.nodeValue.replace(re, '●●●'); } re.lastIndex = 0; }
+      }, digits).catch(() => {});
+      masks.push(fr.locator('[data-zaito-mask]'));
+    }
+  }
+  await page.screenshot({ path: shot, fullPage: true, mask: masks, maskColor: '#000' }).catch(() => {});
+}
+
 async function hasCaptcha(page) {
   for (const frame of page.frames()) {
     const u = frame.url();
@@ -206,7 +237,7 @@ async function fillForm(frame, form, item) {
   const fields = await form.$$('input, textarea, select');
   const radioGroups = new Set();
   for (const el of fields) {
-    const info = await el.evaluate((e) => ({ tag: e.tagName.toLowerCase(), type: (e.type || '').toLowerCase(), name: e.name, visible: !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length), value: e.value }));
+    const info = await el.evaluate((e) => ({ tag: e.tagName.toLowerCase(), type: (e.type || '').toLowerCase(), name: e.name, attr: [e.name, e.id, e.getAttribute('autocomplete')].filter(Boolean).join(' '), visible: !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length), value: e.value }));
     if (!info.visible || ['hidden', 'submit', 'button', 'image', 'reset', 'file', 'password'].includes(info.type)) continue;
     const desc = await describe(el);
     if (HONEYPOT.test(desc)) continue; // ロボットよけの欄は空のままにする
@@ -249,7 +280,7 @@ async function fillForm(frame, form, item) {
       filled.push('本文');
       continue;
     }
-    const v = valueFor(desc, info.type, subject, body);
+    const v = valueFor(desc, info.type, subject, body, info.attr);
     if (v === null || v === undefined) {
       if (req) missing.push(`入力欄: ${desc.slice(0, 40)}`);
       continue;
@@ -257,7 +288,7 @@ async function fillForm(frame, form, item) {
     if (v === body) continue; // 1行の欄に本文は入れない
     const ok = await el.fill(v, { timeout: 5000 }).then(() => true).catch(() => false);
     if (!ok) { if (req) missing.push(`入力できない欄: ${desc.slice(0, 40)}`); continue; }
-    filled.push(`${desc.slice(0, 20)} ← ${v === NAME ? '（名前）' : v === TEL ? '（電話番号）' : v.slice(0, 20)}`);
+    filled.push(`${desc.slice(0, 20)} ← ${v === NAME ? '（名前）' : (TEL && v.replace(/\D/g, '') === TEL.replace(/\D/g, '')) ? '（電話番号）' : v.slice(0, 20)}`);
   }
   return { filled, missing };
 }
@@ -350,10 +381,10 @@ async function processOne(browser, item, idx) {
     if (!f) { res.result = '止まった'; res.reason = 'フォームが見つからない'; return res; }
     const { filled, missing } = await fillForm(f.frame, f.form, item);
     res.filled = filled;
-    await page.screenshot({ path: shot, fullPage: true }).catch(() => {});
+    await safeShot(page, shot);
     const left = await fixEmptyRequired(f.form, filled);
     missing.push(...left.filter((x) => !missing.includes(x)));
-    await page.screenshot({ path: shot, fullPage: true }).catch(() => {});
+    await safeShot(page, shot);
     if (missing.length) { res.result = '止まった'; res.reason = '埋められない必須の欄：' + missing.join('／'); return res; }
     if (!filled.includes('本文')) { res.result = '止まった'; res.reason = '本文の欄が分からない'; return res; }
     if (!filled.some((x) => x.includes(EMAIL))) { res.result = '止まった'; res.reason = 'メールアドレスの欄が分からない'; return res; }
@@ -371,7 +402,7 @@ async function processOne(browser, item, idx) {
       await page.waitForTimeout(4000);
       after = await page.evaluate(() => document.body.innerText);
     }
-    await page.screenshot({ path: shot, fullPage: true }).catch(() => {});
+    await safeShot(page, shot);
     if (/送信(が)?完了|ありがとうございま|受け付け(いた)?しました|受付(を)?(いた)?しました|送信(いた)?しました|お問い?合わ?せいただき|thank you|thanks for|has been sent|submitted|successfully/i.test(after) || page.url() !== before && /thanks|thank|complete|done|finish|success|kanryo/i.test(page.url())) {
       res.result = '送った';
     } else {
