@@ -87,7 +87,11 @@ async function isRequired(el, desc) {
 function valueFor(desc, type, subject, body) {
   const d = desc;
   if (type === 'email' || /メール|e-?mail|mail/i.test(d)) return EMAIL;
-  if (type === 'tel' || /電話|tel|phone|携帯/i.test(d)) return TEL || null;
+  if (type === 'tel' || /電話|tel|phone|携帯/i.test(d)) {
+    if (!TEL) return null;
+    // 「ハイフンなし」「数字のみ」と書いてある欄には、ハイフンを外して入れる
+    return /ハイフン(なし|無し|不要|を?入れず)|数字のみ|半角数字/.test(d) ? TEL.replace(/[-ー－‐]/g, '') : TEL;
+  }
   if (/郵便|〒|zip|postal|住所|address|都道府県|市区町村|番地/i.test(d)) return null; // 住所は入れない（運営者の判断）
   if (type === 'url' || /url|ホームページ|ウェブサイト|website|サイト/i.test(d)) return SITE;
   if (/部署|所属|department|division|\bdept?\b/i.test(d)) return '運営';
