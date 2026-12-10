@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "check（数えるだけ）/ import（取り込む）/ collect（求人サイトから候補を集めて足す。毎朝のCronと同じ）/ stats（候補の連絡先の種類を数える）"
+        description: "check（数えるだけ）/ import（取り込む）/ collect（求人サイトから候補を集めて足す。毎朝のCronと同じ）/ stats（候補の連絡先の種類を数える）/ approve_export（連絡先がある候補を送信OKにして一覧を出す）"
         required: true
         default: check
   push:
@@ -53,6 +53,26 @@ jobs:
           $lines = array_filter( preg_split( '/\r\n|\r|\n/', $csv ), 'strlen' );
           echo "CSVの行: " . max( 0, count( $lines ) - 1 ) . "社分\n";
           echo "いまの営業先リスト: " . json_encode( zaito_lead_counts(), JSON_UNESCAPED_UNICODE ) . "\n";
+          if ( 'approve_export' === $mode ) {
+              // 12/10 運営者「連絡先がある64社に営業したい。送信OK」。連絡先がある候補を送信OKにし、
+              // 送信OKの会社と、連絡先がない候補を1行ずつJSONで出す（会社名・公開されている連絡先・求人のURLだけ）。
+              $ids = get_posts( array( 'post_type' => 'zaito_lead', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids', 'suppress_filters' => true, 'meta_query' => array( array( 'key' => '_zl_status', 'value' => array( 'candidate', 'approved' ), 'compare' => 'IN' ) ) ) );
+              $n = 0;
+              foreach ( $ids as $id ) {
+                  $st = zaito_lead_get( $id, 'status' );
+                  if ( 'candidate' === $st && '' !== zaito_lead_get( $id, 'contact' ) && 'HERP' === zaito_lead_get( $id, 'source' ) ) {
+                      zaito_lead_set_status( $id, 'approved' );
+                      $st = 'approved';
+                      $n++;
+                  }
+                  $row = array( 'id' => $id, 'status' => $st, 'company' => get_the_title( $id ) );
+                  foreach ( array( 'site_url', 'contact', 'job_title', 'source_url', 'size', 'note' ) as $k ) $row[ $k ] = zaito_lead_get( $id, $k );
+                  echo 'LEAD ' . wp_json_encode( $row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . "\n";
+              }
+              echo "送信OKにした: {$n}社\n";
+              echo "いまの営業先リスト: " . json_encode( zaito_lead_counts(), JSON_UNESCAPED_UNICODE ) . "\n";
+              exit( 0 );
+          }
           if ( 'stats' === $mode ) {
               // 候補の会社を、連絡先の種類（メール・フォーム・なし）と大きさで数える（会社名や連絡先は出さない）。
               $ids = get_posts( array( 'post_type' => 'zaito_lead', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids', 'suppress_filters' => true, 'meta_query' => array( array( 'key' => '_zl_status', 'value' => 'candidate' ) ) ) );
