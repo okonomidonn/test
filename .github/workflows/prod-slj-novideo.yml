@@ -1,0 +1,60 @@
+name: Prod SLJ no video (Sales Link Japan の録画面接を外す)
+
+# 2026-12-10 Sales Link Japan の大北さんから「期限を設けずに録画面接を外し、通常の応募フォームのみで受けるに変更ください」。
+# - 求人（応募552の求人）から「動画で答える質問」を外す。これで応募フォームを送った時点で、応募が企業に届く。
+# - 録画面接の途中で止まっている応募（この求人のもの）は、動画なしで企業に届ける（企業に知らせる・自動メッセージも送る）。
+# - push と mode=check のときは読むだけ。mode=apply のときだけ変える。名前や連絡先はログに出さない。
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check（読むだけ）/ apply（外す）"
+        required: true
+        default: check
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/prod-slj-novideo.yml"
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'check' }}
+    steps:
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+      - name: Run on production
+        run: |
+          cat > /tmp/run.php <<'PHP'
+          <?php
+          $mode = getenv( 'ZMODE' ) ?: 'check';
+          if ( 'zaito-work.com' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) { echo "本番ではないので中止\n"; exit( 1 ); }
+          $job = (int) get_post_meta( 552, 'job_id', true );
+          $owner = (int) get_post_meta( 552, 'company_id', true );
+          if ( ! $job || false === strpos( zaito_company_name( $owner ), 'Sales Link' ) ) { echo "Sales Link Japan の求人が見つからない\n"; exit( 1 ); }
+          $qs = zaito_video_job_questions( $job );
+          echo "求人{$job}「" . get_the_title( $job ) . "」：動画の質問 " . count( $qs ) . "問\n";
+          $pending = get_posts( array( 'post_type' => 'zaito_application', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids', 'meta_query' => array( array( 'key' => 'job_id', 'value' => $job ), array( 'key' => 'video_status', 'value' => 'pending' ) ) ) );
+          echo "録画面接の途中の応募: " . ( $pending ? implode( ',', $pending ) : 'なし' ) . "\n";
+          if ( 'apply' !== $mode ) { echo "読むだけ（MODE={$mode}）。変えていない\n"; exit( 0 ); }
+          delete_post_meta( $job, '_job_video_questions' );
+          echo "求人から動画の質問を外した（今は " . count( zaito_video_job_questions( $job ) ) . "問）\n";
+          foreach ( $pending as $app ) {
+              update_post_meta( $app, 'video_status', 'skipped' ); // 企業が録画面接をやめたため
+              delete_post_meta( $app, 'company_hidden' );
+              zaito_direct_complete_application( $app );
+              echo "応募{$app} を、動画なしで企業に届けた\n";
+          }
+          PHP
+          sed -i 's/^          //' /tmp/run.php
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "ZMODE=$MODE wp --path=zaito-work.com/public_html eval-file -" < /tmp/run.php
