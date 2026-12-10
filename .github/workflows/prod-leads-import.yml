@@ -8,9 +8,13 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "check（数えるだけ）/ import（取り込む）/ collect（求人サイトから候補を集めて足す。毎朝のCronと同じ）/ stats（候補の連絡先の種類を数える）/ approve_export（連絡先がある候補を送信OKにして一覧を出す）"
+        description: "check（数えるだけ）/ mark_mail_sent（送ったメールの会社を「送った」にする）/ import（取り込む）/ collect（求人サイトから候補を集めて足す。毎朝のCronと同じ）/ stats（候補の連絡先の種類を数える）/ approve_export（連絡先がある候補を送信OKにして一覧を出す）"
         required: true
         default: check
+      mailfile:
+        description: "mode=mark_mail_sent のときだけ使う。sales/mail/ の中の、送ったメールのファイル名（その会社を「送った」にする）"
+        required: false
+        default: ""
   push:
     branches:
       - claude/zaito-job-site-uqgb9o
@@ -27,7 +31,7 @@ jobs:
     timeout-minutes: 45
     env:
       MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'check' }}
-      FILE: sales/leads/取り込み_2026-12-08_過去の営業.csv
+      FILE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'mark_mail_sent' && format('sales/mail/{0}', inputs.mailfile) || 'sales/leads/取り込み_2026-12-08_過去の営業.csv' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -91,6 +95,21 @@ jobs:
               if ( ! function_exists( 'zaito_lead_collect_run' ) ) { echo "本番のテーマが古い（候補集めがまだない）\n"; exit( 0 ); }
               echo zaito_lead_collect_run() . "\n";
               echo "集めたあと: " . json_encode( zaito_lead_counts(), JSON_UNESCAPED_UNICODE ) . "\n";
+              exit( 0 );
+          }
+          if ( 'mark_mail_sent' === $mode ) {
+              // 送り終わったメールのファイルにある会社を「送った」にする（候補・送信OKのときだけ）。
+              $n = 0;
+              foreach ( (array) json_decode( $csv, true ) as $m ) {
+                  $lid = zaito_lead_find( zaito_lead_domain( $m['to'] ?? '' ), (string) ( $m['company'] ?? '' ) );
+                  if ( $lid && in_array( zaito_lead_get( $lid, 'status' ), array( 'candidate', 'approved' ), true ) ) {
+                      zaito_lead_set_status( $lid, 'sent' );
+                      update_post_meta( $lid, '_zl_note', trim( zaito_lead_get( $lid, 'note' ) . "\n" . current_time( 'Y-m-d' ) . ' メールで送信' ) );
+                      $n++;
+                  }
+              }
+              echo "「送った」にした: {$n}社\n";
+              echo "いまの営業先リスト: " . json_encode( zaito_lead_counts(), JSON_UNESCAPED_UNICODE ) . "\n";
               exit( 0 );
           }
           if ( 'import' !== $mode ) { echo "数えるだけ（MODE={$mode}）。取り込んでいない\n"; exit( 0 ); }

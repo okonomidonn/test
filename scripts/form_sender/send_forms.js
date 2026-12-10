@@ -49,6 +49,9 @@ const [LAST, FIRST] = (NAME || '〇〇 〇〇').split(/\s+/).length > 1 ? NAME.s
 const [KANA_LAST, KANA_FIRST] = KANA.split(/\s+/);
 const toHira = (s) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
+// ロボットよけの見えない欄（空のままにするのが正しい）
+const HONEYPOT = /_gotcha|honeypot|hp_|\bhp\b|leave.?(this|it).?(empty|blank)|空のまま|website_url_confirm/i;
+
 // 営業を断る注意書き
 const REFUSE = /営業目的の?(ご)?(連絡|お問い?合わ?せ)?ではありません|(営業|セールス|勧誘|売り込み|販売促進|広告)[^。\n]{0,15}(お断り|ご遠慮|受け?付けて(い|お)りません|お受け(いた)?しておりません|対応(いた)?しかね|お控え|お返事(いた)?しかね|返信(いた)?しかね|返答(いた)?しかね)/;
 
@@ -127,10 +130,15 @@ function valueFor(desc, type, subject, body) {
 }
 
 // 種別などの選び欄で、選んでよい選択肢（上ほど優先）
+const COUNTRY = /country|国・地域|国\/地域|^国$|国名/i;
 const CHOICE = [/その他|その他のお問い?合わ?せ|other/i, /(ご)?提案|協業|提携|アライアンス|partner/i, /採用|人事|recruit/i, /営業|sales/i, /お問い?合わ?せ|inquiry|contact/i];
 
-async function chooseSelect(sel) {
+async function chooseSelect(sel, desc) {
   const opts = await sel.evaluate((s) => [...s.options].map((o, i) => ({ i, t: o.text.trim(), v: o.value, disabled: o.disabled })));
+  if (desc && COUNTRY.test(desc)) {
+    const jp = opts.find((x) => /^(日本|Japan)$/i.test(x.t));
+    if (jp) { await sel.selectOption({ index: jp.i }); return jp.t; }
+  }
   for (const re of CHOICE) {
     const o = opts.find((x) => !x.disabled && x.v !== '' && re.test(x.t));
     if (o) { await sel.selectOption({ index: o.i }); return o.t; }
@@ -154,6 +162,20 @@ async function findForm(page) {
       const box = await ta.evaluateHandle((t) => t.closest('form, section, main, article, div') || document.body);
       return { frame, form: box.asElement() };
     }
+  }
+  return null;
+}
+
+/** お問い合わせの入口のページから、営業の連絡に合うフォームへのリンクを1つ選ぶ（なければ null）。 */
+async function pickSubFormLink(page) {
+  const links = await page.evaluate(() => [...document.querySelectorAll('a[href]')].map((a) => ({ t: (a.innerText || '').replace(/\s+/g, ' ').trim(), h: a.href })));
+  const base = new URL(page.url()).hostname.replace(/^www\./, '');
+  const ok = (h) => { try { const u = new URL(h); const host = u.hostname.replace(/^www\./, ''); return host === base || host.endsWith('.' + base) || /form\.run|jotform\.com|hsforms\.com|share\.hsforms/.test(host); } catch (e) { return false; } };
+  const NG = /採用|recruit|career|見積|価格|料金|貸し出し|レンタル|ご利用中|サポート|support|取材|プレス|press|資料|download|ログイン|login|IR|株主|個人情報|privacy|English|\bEN\b/i;
+  const PRIORITY = [/ご提案|提携|協業|パートナー|アライアンス|営業/, /その他/, /お問い?合わ?せフォーム|フォームを開く|フォームへ|法人.*お問い?合わ?せ|企業.*お問い?合わ?せ/];
+  for (const re of PRIORITY) {
+    const hit = links.find((l) => re.test(l.t) && !NG.test(l.t + ' ' + l.h) && ok(l.h) && l.h.split('#')[0] !== page.url().split('#')[0]);
+    if (hit) return hit.h;
   }
   return null;
 }
@@ -183,9 +205,10 @@ async function fillForm(frame, form, item) {
     const info = await el.evaluate((e) => ({ tag: e.tagName.toLowerCase(), type: (e.type || '').toLowerCase(), name: e.name, visible: !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length), value: e.value }));
     if (!info.visible || ['hidden', 'submit', 'button', 'image', 'reset', 'file', 'password'].includes(info.type)) continue;
     const desc = await describe(el);
+    if (HONEYPOT.test(desc)) continue; // ロボットよけの欄は空のままにする
     const req = await isRequired(el, desc);
     if (info.tag === 'select') {
-      const chosen = await chooseSelect(el);
+      const chosen = await chooseSelect(el, desc);
       if (chosen) filled.push(`選択「${chosen}」← ${desc.slice(0, 30)}`);
       else if (req) missing.push(`選び欄: ${desc.slice(0, 40)}`);
       continue;
@@ -254,6 +277,7 @@ async function fixEmptyRequired(form, filled) {
     });
     if (!st.vis || !st.req || !st.empty || ['hidden', 'submit', 'button', 'image', 'reset', 'file', 'password'].includes(st.t)) continue;
     const desc = await describe(el);
+    if (HONEYPOT.test(desc)) continue; // ロボットよけの欄は空のままにする
     let v = null;
     if (/(フリガナ|ふりがな|カナ|かな|kana|セイ|メイ)/i.test(desc)) {
       const hira = /ふりがな|ひらがな/.test(desc);
@@ -303,7 +327,22 @@ async function processOne(browser, item, idx) {
     const cap = await hasCaptcha(page);
     if (cap) { res.result = '止まった'; res.reason = `ロボット確認（${cap}）`; return res; }
     let f = await findForm(page);
-    for (let w = 0; !f && w < 5; w++) { await page.waitForTimeout(3000); f = await findForm(page); }
+    for (let w = 0; !f && w < 3; w++) { await page.waitForTimeout(3000); f = await findForm(page); }
+    if (!f) {
+      const next = await pickSubFormLink(page);
+      if (next) {
+        res.reason = 'リンク先のフォーム：' + next;
+        await page.goto(next, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => page.waitForTimeout(3000));
+        await page.waitForTimeout(2500);
+        const text2 = await page.evaluate(() => document.body ? document.body.innerText : '');
+        if (REFUSE.test(text2)) { res.result = '送らなかった'; res.reason = '営業お断りの注意書き'; return res; }
+        const cap2 = await hasCaptcha(page);
+        if (cap2) { res.result = '止まった'; res.reason = `ロボット確認（${cap2}）`; return res; }
+        f = await findForm(page);
+        for (let w = 0; !f && w < 3; w++) { await page.waitForTimeout(3000); f = await findForm(page); }
+        res.reason = '';
+      }
+    }
     if (!f) { res.result = '止まった'; res.reason = 'フォームが見つからない'; return res; }
     const { filled, missing } = await fillForm(f.frame, f.form, item);
     res.filled = filled;

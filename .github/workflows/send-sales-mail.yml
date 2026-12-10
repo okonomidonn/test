@@ -107,6 +107,15 @@ jobs:
                   foreach ( (array) ( $m["cc"] ?? array() ) as $c ) { if ( is_email( $c ) ) { $headers[] = "Cc: " . $c; } }
                   $ok = wp_mail( $m["to"], $m["subject"], $m["body"], $headers, $files );
                   echo ( $ok ? "送信した: " : "送れなかった: " ) . $m["company"] . " " . $m["to"] . "（CC " . count( (array) ( $m["cc"] ?? array() ) ) . "・添付 " . count( $files ) . "）\n";
+                  // 営業先リストにある会社なら「送った」にする（候補・送信OKのときだけ。返事や掲載中の会社は変えない）
+                  if ( $ok && function_exists( "zaito_lead_find" ) ) {
+                      $lid = zaito_lead_find( zaito_lead_domain( $m["to"] ), (string) $m["company"] );
+                      if ( $lid && in_array( zaito_lead_get( $lid, "status" ), array( "candidate", "approved" ), true ) ) {
+                          zaito_lead_set_status( $lid, "sent" );
+                          update_post_meta( $lid, "_zl_note", trim( zaito_lead_get( $lid, "note" ) . "\n" . current_time( "Y-m-d" ) . " メールで送信" ) );
+                          echo "  営業先リストを「送った」にした\n";
+                      }
+                  }
               }
             '"'"'' < /tmp/mails.json
           ssh -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "rm -rf ~/$ATT_DIR"
