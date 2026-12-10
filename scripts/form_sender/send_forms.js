@@ -63,6 +63,15 @@ async function describe(el) {
     const wrap = e.closest('label');
     if (wrap) parts.push(wrap.innerText);
     parts.push(e.getAttribute('aria-label') || '', e.getAttribute('placeholder') || '', e.name || '', e.id || '');
+    // 欄のすぐ外側（その欄だけを包む箱）の文字（例：欄の下の「セイ」「メイ」）
+    const par = e.parentElement;
+    if (par && par.querySelectorAll('input, textarea, select').length === 1) parts.push((par.innerText || '').slice(0, 30));
+    // 1つ上の見出しの箱（「名前（カタカナ）*」の下に「セイ」「メイ」の欄が並ぶ形）
+    const grp = e.closest('fieldset, .form-group, .field, .hs-form-field, .zf-tempFrmWrapper, .form-item, .form-row, dd, td');
+    if (grp && grp.parentElement) {
+      const head = grp.parentElement.querySelector('legend, label, dt, th, .label, .zf-labelName');
+      if (head && !head.contains(e)) parts.push((head.innerText || '').slice(0, 30));
+    }
     // 表の形（th/td）や、直前の見出しの文字
     const row = e.closest('tr, dl, .form-group, .field, .hs-form-field, li, p, div');
     if (row) {
@@ -138,6 +147,7 @@ async function findForm(page) {
     }
   }
   // form タグがないページ（Reactなど）：textarea のある、いちばん近い大きな箱
+  // （本文の欄が見つからないときは、下の「本文の欄が分からない」で止まる）
   for (const frame of page.frames()) {
     const ta = await frame.$('textarea');
     if (ta) {
@@ -181,7 +191,13 @@ async function fillForm(frame, form, item) {
       continue;
     }
     if (info.type === 'checkbox') {
-      if (/同意|承諾|プライバシー|個人情報|privacy|agree|accept|規約/i.test(desc)) { await el.check({ force: true }).catch(() => {}); filled.push('同意にチェック'); continue; }
+      if (/同意|承諾|プライバシー|個人情報|privacy|agree|accept|規約/i.test(desc)) {
+        await el.check({ force: true, timeout: 3000 }).catch(() => {});
+        if (!(await el.isChecked().catch(() => false))) await el.evaluate((e) => { const l = e.closest('label') || (e.id && document.querySelector('label[for="' + CSS.escape(e.id) + '"]')); (l || e).click(); }).catch(() => {});
+        if (!(await el.isChecked().catch(() => false))) await el.evaluate((e) => { e.checked = true; e.dispatchEvent(new Event('change', { bubbles: true })); e.dispatchEvent(new Event('input', { bubbles: true })); }).catch(() => {});
+        filled.push('同意にチェック');
+        continue;
+      }
       const same = info.name ? await form.$$(`input[type=checkbox][name="${info.name}"]`) : [];
       if (same.length < 2) { if (req) missing.push(`チェック: ${desc.slice(0, 40)}`); continue; }
       // 同じ名前のチェックが複数ある＝種別などを選ぶ欄。ラジオと同じように1つ選ぶ
@@ -219,6 +235,47 @@ async function fillForm(frame, form, item) {
   return { filled, missing };
 }
 
+/** 送る前の見直し：見えている必須の欄で、空のままのものを探し、分かるものは埋める。残った欄の説明を返す。 */
+async function fixEmptyRequired(form, filled) {
+  const left = [];
+  const els = await form.$$('input, textarea, select');
+  for (const el of els) {
+    const st = await el.evaluate((e) => {
+      const vis = !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+      const t = (e.type || '').toLowerCase();
+      const box = e.closest('tr, dl, .form-group, .field, .hs-form-field, .zf-tempFrmWrapper, .form-item, li, p, div');
+      const near = box ? (box.innerText || '').slice(0, 80) : '';
+      const req = e.required || e.getAttribute('aria-required') === 'true' || (e.matches(':invalid')) || /必須|\*/.test(near.split('\n')[0] || '');
+      let empty = false;
+      if (e.tagName === 'SELECT') empty = !e.value;
+      else if (t === 'checkbox' || t === 'radio') empty = false; // まとまりは fillForm で見ている
+      else empty = !e.value;
+      return { vis, t, req, empty, invalid: e.matches(':invalid') };
+    });
+    if (!st.vis || !st.req || !st.empty || ['hidden', 'submit', 'button', 'image', 'reset', 'file', 'password'].includes(st.t)) continue;
+    const desc = await describe(el);
+    let v = null;
+    if (/(フリガナ|ふりがな|カナ|かな|kana|セイ|メイ)/i.test(desc)) {
+      const hira = /ふりがな|ひらがな/.test(desc);
+      v = /(メイ|めい|first|given)/i.test(desc) ? KANA_FIRST : /(セイ|せい|last|family)/i.test(desc) ? KANA_LAST : KANA;
+      if (hira) v = toHira(v);
+    } else if (/都道府県|prefecture|state/i.test(desc)) {
+      v = '東京都';
+    } else if (/その他|other|詳細|具体/i.test(desc)) {
+      v = '求人掲載のご提案';
+    }
+    if (v) {
+      const tag = await el.evaluate((e) => e.tagName);
+      const ok = tag === 'SELECT'
+        ? await el.selectOption({ label: v }).then(() => true).catch(() => false)
+        : await el.fill(v, { timeout: 5000 }).then(() => true).catch(() => false);
+      if (ok) { filled.push(`見直しで ${desc.slice(0, 16)} ← ${v}`); continue; }
+    }
+    left.push(`空の必須の欄: ${desc.slice(0, 40)}`);
+  }
+  return left;
+}
+
 async function clickSubmit(frame, form) {
   const buttons = await form.$$('button, input[type=submit], input[type=button], a.btn, a.button');
   for (const b of buttons) {
@@ -245,10 +302,14 @@ async function processOne(browser, item, idx) {
     if (REFUSE.test(text)) { res.result = '送らなかった'; res.reason = '営業お断りの注意書き'; return res; }
     const cap = await hasCaptcha(page);
     if (cap) { res.result = '止まった'; res.reason = `ロボット確認（${cap}）`; return res; }
-    const f = await findForm(page);
+    let f = await findForm(page);
+    for (let w = 0; !f && w < 5; w++) { await page.waitForTimeout(3000); f = await findForm(page); }
     if (!f) { res.result = '止まった'; res.reason = 'フォームが見つからない'; return res; }
     const { filled, missing } = await fillForm(f.frame, f.form, item);
     res.filled = filled;
+    await page.screenshot({ path: shot, fullPage: true }).catch(() => {});
+    const left = await fixEmptyRequired(f.form, filled);
+    missing.push(...left.filter((x) => !missing.includes(x)));
     await page.screenshot({ path: shot, fullPage: true }).catch(() => {});
     if (missing.length) { res.result = '止まった'; res.reason = '埋められない必須の欄：' + missing.join('／'); return res; }
     if (!filled.includes('本文')) { res.result = '止まった'; res.reason = '本文の欄が分からない'; return res; }
@@ -268,12 +329,14 @@ async function processOne(browser, item, idx) {
       after = await page.evaluate(() => document.body.innerText);
     }
     await page.screenshot({ path: shot, fullPage: true }).catch(() => {});
-    if (/送信(が)?完了|ありがとうございま|受け付けました|受付(を)?(いた)?しました|送信しました|thank you|has been sent|submitted/i.test(after) || page.url() !== before && /thanks|complete|done|finish/i.test(page.url())) {
+    if (/送信(が)?完了|ありがとうございま|受け付け(いた)?しました|受付(を)?(いた)?しました|送信(いた)?しました|お問い?合わ?せいただき|thank you|thanks for|has been sent|submitted|successfully/i.test(after) || page.url() !== before && /thanks|thank|complete|done|finish|success|kanryo/i.test(page.url())) {
       res.result = '送った';
     } else {
-      const err = /必須|入力してください|正しく|エラー|error|required/i.test(after);
+      const err = /失敗|入力してください|正しく入力|入力されていません|選択してください|エラーが|invalid|Enter a value|Select a choice|must accept/i.test(after);
       res.result = '止まった';
-      res.reason = err ? '送信後に入力エラーの表示' : '完了の表示を確かめられない';
+      // 「送信に失敗しました」は、相手のサイトが自動の送信を受け付けなかったもの。自動ではもう送らない（PCのChromeか手で送る）。
+      res.reason = /送信に失敗|送信できませんでした|failed to send/i.test(after) ? '相手のサイトが自動の送信を受け付けなかった（手で送る）'
+        : err ? '送信後に入力エラーの表示' : '完了の表示を確かめられない';
     }
   } catch (e) {
     res.result = '止まった';

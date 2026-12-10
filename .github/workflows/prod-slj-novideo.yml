@@ -3,6 +3,7 @@ name: Prod SLJ no video (Sales Link Japan の録画面接を外す)
 # 2026-12-10 Sales Link Japan の大北さんから「期限を設けずに録画面接を外し、通常の応募フォームのみで受けるに変更ください」。
 # - 求人（応募552の求人）から「動画で答える質問」を外す。これで応募フォームを送った時点で、応募が企業に届く。
 # - 録画面接の途中で止まっている応募（この求人のもの）は、動画なしで企業に届ける（企業に知らせる・自動メッセージも送る）。
+#   応募した人にも「録画面接は不要になり、応募は企業に届いた」とメールで知らせる（続きのお願いを送っているため）。
 # - push と mode=check のときは読むだけ。mode=apply のときだけ変える。名前や連絡先はログに出さない。
 on:
   workflow_dispatch:
@@ -54,6 +55,21 @@ jobs:
               delete_post_meta( $app, 'company_hidden' );
               zaito_direct_complete_application( $app );
               echo "応募{$app} を、動画なしで企業に届けた\n";
+              // 応募した人に、録画面接が不要になり、応募が企業に届いたことを知らせる（続きのお願いを送っているため）。
+              $name    = trim( (string) get_post_meta( $app, 'applicant_name', true ) );
+              $company = zaito_company_name( $owner );
+              zaito_direct_mail_student(
+                  $app,
+                  '【zaito】録画面接は不要になりました（' . $company . '）',
+                  '録画面接は不要になりました',
+                  ( $name ? $name . "さん\n\n" : '' )
+                      . 'zaito運営事務局です。先日、録画面接の続きをお願いするメールをお送りしましたが、' . $company . "の判断で、この求人の録画面接はなくなりました。\n\n"
+                      . 'ご応募いただいた内容は、本日、動画なしで' . $company . "にお届けしました。動画を撮っていただく必要はありません。\n\n"
+                      . 'このあとのご連絡は、zaitoのメッセージで' . $company . "から届きます。下のボタンから、応募のやりとりの画面を開けます。\n"
+                      . 'ご不明な点があれば、このメールにご返信ください。',
+                  '応募の画面を開く'
+              );
+              echo "応募{$app} の応募者に、録画面接が不要になったことを知らせた\n";
           }
           PHP
           sed -i 's/^          //' /tmp/run.php
