@@ -107,12 +107,12 @@ function valueFor(desc, type, subject, body, attr = '') {
   }
   if (/郵便|〒|zip|postal|住所|address|都道府県|市区町村|番地/i.test(d)) return null; // 住所は入れない（運営者の判断）
   // 欄の内部の名前（name・id・autocomplete）がはっきりしていれば、それを先に使う（見出しの文字がまわりの欄に混ざることがあるため）
-  if (a && !/kana|furigana|hurigana|yomi/.test(a)) {
-    if (/(^|[^a-z])(last_?name|family_?name|lname|sei)([^a-z]|$)|lastname|family-name/.test(a)) return LAST;
-    if (/(^|[^a-z])(first_?name|given_?name|fname|mei)([^a-z]|$)|firstname|given-name/.test(a)) return FIRST;
-    if (/company|corporate|organi[sz]ation|cpname|kaisha|kigyou/.test(a) && !/name_?kana|kana/.test(a)) return COMPANY;
+  if (a && !/kana|furigana|hurigana|yomi/.test(a) && !/フリガナ|ふりがな|カナ|かな|セイ|メイ|kana/i.test(d)) {
     if (/department|division|busho|(^|[^a-z])dept?([^a-z]|$)/.test(a)) return '運営';
     if (/job_?title|position|yakushoku|(^|[^a-z])pos([^a-z]|$)/.test(a)) return '代表';
+    if (/(^|[^a-z])(last_?name|family_?name|lname|sei)([^a-z]|$)|lastname|family-name/.test(a)) return LAST;
+    if (/(^|[^a-z])(first_?name|given_?name|fname|mei)([^a-z]|$)|firstname|given-name/.test(a)) return FIRST;
+    if (/company|corporate|organi[sz]ation|cpname|kaisha|kigyou/.test(a)) return COMPANY;
   }
   if (type === 'url' || /url|ホームページ|ウェブサイト|website|サイト/i.test(d)) return SITE;
   if (/部署|所属|department|division|\bdept?\b/i.test(d) && !/会社|社名/.test(d)) return '運営';
