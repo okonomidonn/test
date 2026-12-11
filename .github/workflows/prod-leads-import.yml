@@ -8,11 +8,11 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "check（数えるだけ）/ mark_mail_sent（送ったメールの会社を「送った」にする）/ import（取り込む）/ collect（求人サイトから候補を集めて足す。毎朝のCronと同じ）/ stats（候補の連絡先の種類を数える）/ approve_export（連絡先がある候補を送信OKにして一覧を出す）"
+        description: "check（数えるだけ）/ mark_mail_sent（送ったメールの会社を「送った」にする）/ set_status（JSONに書いた会社の状況を変える）/ import（取り込む）/ collect（求人サイトから候補を集めて足す。毎朝のCronと同じ）/ stats（候補の連絡先の種類を数える）/ approve_export（連絡先がある候補を送信OKにして一覧を出す）"
         required: true
         default: check
       mailfile:
-        description: "mode=mark_mail_sent のときだけ使う。sales/mail/ の中の、送ったメールのファイル名（その会社を「送った」にする）"
+        description: "mode=mark_mail_sent のとき：sales/mail/ の中の、送ったメールのファイル名。mode=set_status のとき：sales/leads/ の中の、状況を書いたJSONのファイル名"
         required: false
         default: ""
   push:
@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 45
     env:
       MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'check' }}
-      FILE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'mark_mail_sent' && format('sales/mail/{0}', inputs.mailfile) || 'sales/leads/取り込み_2026-12-08_過去の営業.csv' }}
+      FILE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'mark_mail_sent' && format('sales/mail/{0}', inputs.mailfile) || github.event_name == 'workflow_dispatch' && inputs.mode == 'set_status' && format('sales/leads/{0}', inputs.mailfile) || 'sales/leads/取り込み_2026-12-08_過去の営業.csv' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -109,6 +109,23 @@ jobs:
                   }
               }
               echo "「送った」にした: {$n}社\n";
+              echo "いまの営業先リスト: " . json_encode( zaito_lead_counts(), JSON_UNESCAPED_UNICODE ) . "\n";
+              exit( 0 );
+          }
+          if ( 'set_status' === $mode ) {
+              // [{company, status, note}] の会社の状況を変える。候補・送信OK・送った のときだけ変える（返事あり・掲載中などは変えない）。
+              // ログは公開なので、会社名は出さず、見つからなかった行の番号だけ出す。
+              $done = array(); $missing = array(); $kept = 0;
+              foreach ( (array) json_decode( $csv, true ) as $i => $r ) {
+                  $st  = (string) ( $r['status'] ?? '' );
+                  $lid = zaito_lead_find( '', (string) ( $r['company'] ?? '' ) );
+                  if ( ! $lid ) { $missing[] = $i + 1; continue; }
+                  if ( ! isset( zaito_lead_statuses()[ $st ] ) || ! in_array( zaito_lead_get( $lid, 'status' ), array( 'candidate', 'approved', 'sent' ), true ) ) { $kept++; continue; }
+                  zaito_lead_set_status( $lid, $st );
+                  update_post_meta( $lid, '_zl_note', trim( zaito_lead_get( $lid, 'note' ) . "\n" . current_time( 'Y-m-d' ) . ' ' . sanitize_text_field( (string) ( $r['note'] ?? '' ) ) ) );
+                  $done[ $st ] = ( $done[ $st ] ?? 0 ) + 1;
+              }
+              echo "変えた: " . json_encode( $done, JSON_UNESCAPED_UNICODE ) . " ／ 変えなかった（返事ありなど）: {$kept} ／ 見つからなかった行: " . ( $missing ? implode( ',', $missing ) : 'なし' ) . "\n";
               echo "いまの営業先リスト: " . json_encode( zaito_lead_counts(), JSON_UNESCAPED_UNICODE ) . "\n";
               exit( 0 );
           }
