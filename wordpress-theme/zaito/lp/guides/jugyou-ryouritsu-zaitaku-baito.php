@@ -12,9 +12,9 @@ $zaito_conds = zaito_remote_conditions();
 $zaito_h     = function ( $j ) {
     return (string) $j['hours'];
 };
-// 夕方・夜に働ける（18時以降まで入れる時間帯が書かれている）
+// 夜に働ける（20時以降まで入れる時間帯か、「夜」「深夜」と書かれている）。9〜18時・10〜19時などの日中の求人は入れない
 $zaito_night = array_values( array_filter( $zaito_all, function ( $j ) use ( $zaito_h ) {
-    return (bool) preg_match( '/[〜～~\-－]\s*(1[89]|2[0-4])(:\d\d|時)|夜|夕方|(1[89]|2[0-3])時(以降|から)/u', $zaito_h( $j ) );
+    return (bool) preg_match( '/[〜～~\-－]\s*(2[0-4])(:\d\d|時)|夜|(1[89]|2[0-3])(時|:\d\d)(以降|から|〜|～)/u', $zaito_h( $j ) );
 } ) );
 // 土日に働ける（「土日祝休み」「平日のみ」は除く）
 $zaito_weekend = array_values( array_filter( $zaito_all, function ( $j ) use ( $zaito_h ) {
@@ -34,18 +34,18 @@ $zaito_short = isset( $zaito_conds['tanjikan'] )
 
 <?php
 zaito_guide_stats( array(
-    array( count( $zaito_night ), '件', '夕方・夜（18時以降）にも入れる求人' ),
+    array( count( $zaito_night ), '件', '夜（20時以降）にも入れる求人' ),
     array( count( $zaito_weekend ), '件', '土日にも働ける求人' ),
     array( count( $zaito_free ), '件', '働く時間を自分で決めやすい求人' ),
 ), 'zaitoに掲載中の、出社なしで学生が応募できる求人の「働く時間」から集計しています（' . date_i18n( 'Y年n月j日' ) . '時点）。' );
 
 zaito_guide_summary( array(
-    '授業のあとに働くなら、<b>18時以降も入れる求人</b>を選ぶ',
+    '授業のあとに働くなら、<b>夜（20時以降）も入れる求人</b>を選ぶ',
     '平日に入りにくい人は、<b>土日に働ける求人</b>や、<b>時間を自分で決められる求人</b>が合う',
     '応募の前に、<b>週の最低日数・時間</b>と、<b>平日の日中に連絡が必要か</b>を確かめる',
 ) );
 zaito_guide_toc( array(
-    array( 'night', '授業のあと（夕方・夜）に働ける求人' ),
+    array( 'night', '授業のあと（夜）に働ける求人' ),
     array( 'weekend', '土日に働ける求人' ),
     array( 'free', '働く時間を自分で決めやすい求人' ),
     array( 'short', '週の時間が短い求人' ),
@@ -53,12 +53,12 @@ zaito_guide_toc( array(
 ) );
 ?>
 
-<h2 id="night">授業のあと（夕方・夜）に働ける求人</h2>
+<h2 id="night">授業のあと（夜）に働ける求人</h2>
 <?php
 if ( $zaito_night ) {
-    zaito_guide_kind( 'night-list', '夕方・夜にも入れる求人', '働く時間に、18時以降も含まれている求人です。授業が終わってから家で働けます。', zaito_guide_by_pay( $zaito_night ), array(), 6 );
+    zaito_guide_kind( 'night-list', '夜にも入れる求人', '働ける時間帯が20時以降まである求人や、夜のシフトがある求人です。授業が終わってから家で働けます。', zaito_guide_by_pay( $zaito_night ), array(), 6 );
 } else {
-    echo '<p>いま掲載中の、夕方・夜に入れる求人はありません。</p>';
+    echo '<p>いま掲載中の、夜に入れる求人はありません。</p>';
 }
 zaito_guide_note( 'point', '夜の時間帯は、仕事によって向き不向きがある', '電話をかける仕事は、相手が会社の場合、夜はつながりにくいことがあります。夜に働きたいなら、文章を書く仕事や、データの入力・確認など、一人で進められる仕事のほうが時間を選びやすいです。' );
 ?>
