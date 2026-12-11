@@ -118,6 +118,15 @@ function zaito_guides() {
             'published'   => '2026-11-05',
             'updated'     => '2026-11-05',
         ),
+        'jugyou-ryouritsu-zaitaku-baito' => array(
+            'title'       => '授業と両立できる在宅バイト｜夜・土日・短い時間から働ける仕事と、応募前に確かめること',
+            'kicker'      => '授業と両立',
+            'icon'        => 'schedule',
+            'h1'          => '授業と両立できる在宅バイト',
+            'description' => '授業のあとや土日、空いた時間に家でできる在宅バイトを、働ける時間帯ごとに紹介します。zaitoに掲載中の出社なしの求人をもとに、週の最低時間や平日の連絡など、応募前に確かめたいこともまとめました。',
+            'published'   => '2026-12-11',
+            'updated'     => '2026-12-11',
+        ),
         'zaitaku-baito-sagi' => array(
             'title'       => '在宅バイトの詐欺の見分け方｜応募前に確かめる7つのポイントと相談先',
             'kicker'      => '安全に働く',
