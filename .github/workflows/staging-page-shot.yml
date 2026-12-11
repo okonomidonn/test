@@ -1,0 +1,84 @@
+name: Staging page shot (試験環境のページを撮る)
+
+# 試験環境のページを、スマホとパソコンの大きさで撮って、成果物（artifact）に残す。読むだけで、データは変えない。
+# 試験環境は入口のキーがないと開けないので、サーバーでキーを作って、撮るときだけ使う（ログには出さない）。
+on:
+  workflow_dispatch:
+    inputs:
+      path:
+        description: "撮るページのパス（例 /guide/jugyou-ryouritsu-zaitaku-baito/）"
+        required: true
+  # 新しいワークフローを手で動かせるようにするため（push のときは何もしない）。
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/staging-page-shot.yml"
+
+jobs:
+  shot:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      S: zaito-work.com/public_html/staging.zaito-work.com
+      BASE: https://staging.zaito-work.com
+      ZPATH: ${{ inputs.path }}
+    steps:
+      - name: Check the path
+        run: |
+          echo "$ZPATH" | grep -Eq '^/[A-Za-z0-9/_?=&.-]*$' || { echo "パスが正しくない"; exit 1; }
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+          echo "HELPER=ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} wp --path=$S eval-file -" >> "$GITHUB_ENV"
+      - name: Get the staging key
+        run: |
+          out=$(echo '<?php echo ( defined( "ZAITO_STAGING" ) && ZAITO_STAGING ? "staging" : "NOT-STAGING" ) . " " . home_url();' | $HELPER)
+          [ "$out" = "staging https://staging.zaito-work.com" ] || { echo "試験環境ではないので中止"; exit 1; }
+          key=$(echo '<?php echo zaito_staging_key();' | $HELPER)
+          echo "::add-mask::$key"
+          echo "STG_KEY=$key" >> "$GITHUB_ENV"
+      - name: Take the shots
+        run: |
+          mkdir -p /tmp/pw shots && cd /tmp/pw
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.48.2 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          sudo apt-get install -y -qq fonts-noto-cjk >/dev/null
+          cat > shot.js <<'JS'
+          const { chromium, devices } = require('playwright');
+          (async () => {
+            const host = new URL(process.env.BASE).hostname;
+            const gate = [{ name: 'zaito_stg', value: process.env.STG_KEY, domain: host, path: '/', secure: true, httpOnly: true }];
+            const b = await chromium.launch();
+            for (const [name, opt] of [['sp', { ...devices['iPhone 13'] }], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
+              const c = await b.newContext({ ...opt, locale: 'ja-JP' });
+              await c.addCookies(gate);
+              const p = await c.newPage();
+              const r = await p.goto(process.env.BASE + process.env.ZPATH, { waitUntil: 'networkidle' });
+              console.log(name, r.status(), await p.title());
+              await p.screenshot({ path: process.env.GITHUB_WORKSPACE + '/shots/' + name + '.png', fullPage: true });
+              if (name === 'sp') {
+                const t = await p.evaluate(() => document.body.innerText);
+                require('fs').writeFileSync(process.env.GITHUB_WORKSPACE + '/shots/text.txt', t);
+              }
+              await c.close();
+            }
+            await b.close();
+          })();
+          JS
+          sed -i 's/^          //' shot.js
+          node shot.js
+      - name: Keep the shots
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-page-shot
+          path: shots
+          retention-days: 3
