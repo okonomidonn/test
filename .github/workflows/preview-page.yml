@@ -1,0 +1,82 @@
+name: Preview page (営業用の見本ページを作る)
+
+# sales/previews/ の JSON から、営業で会社に送る見本ページ（_zaito_preview=1 の求人。一般には出ない）を作る・直す。
+# - target=staging：試験環境に作る（見せて確かめる用）。
+# - target=production：本番に作る。運営者が「本番に反映して」と言ったときだけ使う。
+# 同じ会社の見本ページがあれば、内容を差し替える。URL（パス）をログに出す。
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "sales/previews/ の中のファイル名（例 anysense-app-ai-intern.json）"
+        required: true
+      target:
+        description: "staging（試験環境）/ production（本番）"
+        required: true
+        default: staging
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/preview-page.yml"
+
+jobs:
+  make:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ZFILE: ${{ inputs.file }}
+      ZTARGET: ${{ inputs.target }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Check the inputs
+        run: |
+          echo "$ZFILE" | grep -Eq '^[a-z0-9-]+\.json$' || { echo "ファイル名が正しくない"; exit 1; }
+          test -f "sales/previews/$ZFILE" || { echo "ファイルがない"; exit 1; }
+          case "$ZTARGET" in
+            staging) echo "S=zaito-work.com/public_html/staging.zaito-work.com" >> "$GITHUB_ENV"; echo "HOST=https://staging.zaito-work.com" >> "$GITHUB_ENV" ;;
+            production) echo "S=zaito-work.com/public_html" >> "$GITHUB_ENV"; echo "HOST=https://zaito-work.com" >> "$GITHUB_ENV" ;;
+            *) echo "target は staging か production"; exit 1 ;;
+          esac
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+      - name: Make the page
+        run: |
+          base64 -w0 "sales/previews/$ZFILE" > /tmp/p.b64
+          cat > /tmp/p.php <<'PHP'
+          <?php
+          $p = json_decode( base64_decode( trim( (string) file_get_contents( '/tmp/zaito_preview.b64' ) ) ), true );
+          @unlink( '/tmp/zaito_preview.b64' );
+          if ( home_url() !== getenv( 'ZHOST' ) ) { echo "行き先が違うので中止（" . home_url() . "）\n"; exit( 1 ); }
+          if ( ! is_array( $p ) || empty( $p['company'] ) || empty( $p['title'] ) || empty( $p['content'] ) ) { echo "中身が足りない\n"; exit( 1 ); }
+          $disclaimer = "\n\n---\n※この説明文は、公開されている求人情報をもとにZAITO運営事務局が作成した仮の文章です。貴社が実際に書かれた文章ではありません。内容に誤りや修正したい点がございましたら、正式掲載前にご指摘ください。";
+          $existing = get_posts( array( 'post_type' => 'job_listing', 'post_status' => 'any', 'posts_per_page' => 1, 'fields' => 'ids', 'suppress_filters' => true, 'meta_query' => array( array( 'key' => '_zaito_preview', 'value' => '1' ), array( 'key' => '_company_name', 'value' => $p['company'] ) ) ) );
+          $post = array( 'post_type' => 'job_listing', 'post_title' => $p['title'], 'post_content' => $p['content'] . $disclaimer, 'post_status' => 'publish' );
+          if ( $existing ) {
+              $post['ID'] = (int) $existing[0];
+              $id = wp_update_post( $post );
+          } else {
+              $post['post_name'] = sanitize_title( (string) ( $p['slug'] ?? '' ) );
+              $id = wp_insert_post( $post );
+          }
+          if ( ! $id || is_wp_error( $id ) ) { echo "作れなかった\n"; exit( 1 ); }
+          update_post_meta( $id, '_zaito_preview', '1' );
+          update_post_meta( $id, '_company_name', $p['company'] );
+          foreach ( array( 'category' => '_job_category', 'salary_type' => '_job_salary_type', 'salary' => '_job_salary', 'salary_max' => '_job_salary_max', 'salary_note' => '_job_salary_note', 'employment_type' => '_job_employment_type', 'job_type' => '_job_type', 'job_days' => '_job_days', 'job_target' => '_job_target', 'source_url' => '_zaito_source_url' ) as $k => $meta ) {
+              update_post_meta( $id, $meta, (string) ( $p[ $k ] ?? '' ) );
+          }
+          echo ( $existing ? "直した: " : "作った: " ) . wp_make_link_relative( get_permalink( $id ) ) . "\n";
+          PHP
+          sed -i 's/^          //' /tmp/p.php
+          SSHC="ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }}"
+          $SSHC "umask 077; cat > /tmp/zaito_preview.b64" < /tmp/p.b64
+          $SSHC "ZHOST=$HOST wp --path=$S eval-file -" < /tmp/p.php
