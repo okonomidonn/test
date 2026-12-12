@@ -217,8 +217,8 @@ function zaito_direct_job_array( $p ) {
 
 /**
  * 求人の詳細ページに出す労働条件（見出し => 内容。入力のあるものだけ）。
- * 学生がまず見たい「就業場所・契約期間・勤務時間・休日」だけを表に出す（12/12 運営者「書かなくていいものもある」）。
- * - 雇用（アルバイトなど）：そのほかの条件（変更の範囲・更新の基準・試用期間・時間外労働・保険・受動喫煙）は、
+ * 学生がまず見たい「就業場所・契約期間・勤務時間」だけを表に出す（12/12 運営者「書かなくていいものもある」）。
+ * - 雇用（アルバイトなど）：そのほかの条件（変更の範囲・更新の基準・試用期間・時間外労働・休日・保険・受動喫煙）は、
  *   職業安定法で示すことになっている項目なので消さずに、$more = true のときに返して「そのほかの労働条件」にたたんで出す。
  * - 業務委託・フリーランス：雇用ではなく、これらは労働者を募集するときの項目なので出さない。
  */
@@ -227,7 +227,8 @@ function zaito_direct_job_conditions( $job_id, $more = false ) {
     if ( ! function_exists( 'zaito_direct_condition_fields' ) ) {
         return $out;
     }
-    $main     = array( 'workplace', 'period', 'worktime', 'holiday' );
+    // 休日は表に出さない（12/12 運営者「休日の部分は書かなくていい」）。雇用の求人では「そのほかの労働条件」に入る。
+    $main     = array( 'workplace', 'period', 'worktime' );
     $contract = (string) get_post_meta( $job_id, '_job_employment_type', true );
     $itaku    = (bool) preg_match( '/委託|フリーランス/u', $contract ) && ! preg_match( '/雇用|アルバイト|パート|社員/u', $contract );
     if ( $more && $itaku ) {
