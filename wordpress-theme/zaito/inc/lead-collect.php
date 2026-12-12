@@ -225,7 +225,8 @@ function zaito_lc_fill_mail( $limit = 30 ) {
 /* ---------- HERP ---------- */
 
 function zaito_lc_herp_types() {
-    return array( 'INTERNSHIP' => 'インターン', 'PART_TIME' => 'アルバイト', 'FREELANCE' => '業務委託' );
+    // 業務委託（FREELANCE）は、経験者向けの専門職（エンジニア・医師・PMなど）がほとんどで、学生向けの営業先にならないので集めない（2026-12-12）。
+    return array( 'INTERNSHIP' => 'インターン', 'PART_TIME' => 'アルバイト' );
 }
 
 /** フルリモートの求人一覧から、会社のslug => array( 求人のURL, 種類 ) を集める。 */
