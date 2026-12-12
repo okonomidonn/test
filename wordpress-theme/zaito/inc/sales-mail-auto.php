@@ -17,7 +17,23 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 define( 'ZAITO_LM_DAILY', 20 );
-define( 'ZAITO_LM_SUBJECT', '御社の求人をzaitoに掲載していただけないでしょうか' );
+/**
+ * 件名。相手の求人名を入れて、自分の会社あての連絡だとすぐ分かるようにする（12/12 運営者「求人名を入れる件名で」）。
+ * 例：「完全在宅のカスタマーサポート」の募集について（大学生の在宅求人サイト zaito）
+ */
+function zaito_lm_subject( $id ) {
+    // 【〇〇】や「｜本社勤務」のような付け足しを外して、職種の名前だけにする
+    $title = preg_replace( '/【[^】]*】|\[[^\]]*\]/u', '', (string) zaito_lead_get( $id, 'job_title' ) );
+    $title = preg_split( '/[｜|]/u', $title )[0];
+    $title = preg_replace( '/^[\s\/／・]+|[\s\/／・]+$/u', '', preg_replace( '/[\s　]+/u', ' ', $title ) );
+    if ( '' === $title ) {
+        return '在宅の募集について（大学生の在宅求人サイト zaito）';
+    }
+    if ( mb_strlen( $title ) > 30 ) {
+        $title = mb_substr( $title, 0, 30 ) . '…';
+    }
+    return '「' . $title . '」の募集について（大学生の在宅求人サイト zaito）';
+}
 
 /**
  * その会社に送るメールアドレス。会社のサイトで見つけたアドレス（_zl_mail。inc/lead-collect.php）か、
@@ -147,7 +163,7 @@ function zaito_lm_run() {
         // 同じ会社に二度送らないよう、送る前に印を付ける（途中で止まっても、次の日にもう一度は送らない）。
         update_post_meta( $id, '_zl_mail_tried', $today );
         $note = (string) zaito_lead_get( $id, 'note' );
-        $ok   = wp_mail( zaito_lm_address( $id ), ZAITO_LM_SUBJECT, zaito_lm_body( $id, $name ), $headers );
+        $ok   = wp_mail( zaito_lm_address( $id ), zaito_lm_subject( $id ), zaito_lm_body( $id, $name ), $headers );
         if ( $ok ) {
             zaito_lead_set_status( $id, 'sent' );
             update_post_meta( $id, '_zl_note', trim( $note . "\n" . $today . ' メールで自動送信' ) );

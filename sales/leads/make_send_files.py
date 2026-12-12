@@ -7,11 +7,21 @@
 使い方：python3 make_send_files.py rows.json 2026-12-10
 rows.json は prod-leads-import.yml の approve_export が出す LEAD 行を JSON の配列にしたもの。
 """
-import json, sys
+import json, re, sys
 
 rows = [r for r in json.load(open(sys.argv[1], encoding='utf-8')) if r['status'] == 'approved']
 date = sys.argv[2]
-SUBJECT = '御社の求人をzaitoに掲載していただけないでしょうか'
+
+
+def subject(r):
+    # 相手の求人名を入れた件名（12/12 運営者「求人名を入れる件名で」）
+    t = re.sub(r'【[^】]*】|\[[^\]]*\]', '', r.get('job_title') or '')  # 【〇〇】や「｜本社勤務」などの付け足しを外す
+    t = re.sub(r'[\s　]+', ' ', re.split(r'[｜|]', t)[0]).strip(' /／・')
+    if not t:
+        return '在宅の募集について（大学生の在宅求人サイト zaito）'
+    if len(t) > 30:
+        t = t[:30] + '…'
+    return '「' + t + '」の募集について（大学生の在宅求人サイト zaito）'
 
 
 def body(r, by_mail):
@@ -46,7 +56,7 @@ def body(r, by_mail):
 mail = [r for r in rows if '@' in r['contact'] and '/' not in r['contact']]
 form = [r for r in rows if r not in mail]
 
-json.dump([{'company': r['company'], 'to': r['contact'], 'subject': SUBJECT, 'body': body(r, True)} for r in mail],
+json.dump([{'company': r['company'], 'to': r['contact'], 'subject': subject(r), 'body': body(r, True)} for r in mail],
           open(f'sales/mail/{date}_HERP_メール.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 
 out = []
@@ -60,7 +70,7 @@ out.append(f'zaito（大学生向けの完全在宅の求人サイト）の営�
 out.append('## 共通の進め方（1社ずつ）')
 out.append('1. 送り先のページを新しいタブで開く。フォームが見つからない・合う窓口がない場合は、送らずに次へ進み、最後に報告する。')
 out.append('2. 「営業・セールスのご連絡はお断り」「人材紹介・求人広告の営業はお断り」などの注意書きがあれば、送らずに次へ進み、最後に報告する。')
-out.append('3. フォームを埋める。会社名：zaito（大学生の在宅求人サイト） ／ お名前：上の名前 ／ フリガナ：トリイ ジュン ／ メールアドレス：info@zaito-work.com ／ 部署：運営 ／ 役職：代表 ／ 種別：「その他」、なければ「ご提案」「採用」「事業提携」に近いもの ／ 件名の欄があれば「' + SUBJECT + '」 ／ 本文の欄に、その会社の本文（「〇〇」は名前に変える）。')
+out.append('3. フォームを埋める。会社名：zaito（大学生の在宅求人サイト） ／ お名前：上の名前 ／ フリガナ：トリイ ジュン ／ メールアドレス：info@zaito-work.com ／ 部署：運営 ／ 役職：代表 ／ 種別：「その他」、なければ「ご提案」「採用」「事業提携」に近いもの ／ 件名の欄があれば、その会社の件名 ／ 本文の欄に、その会社の本文（「〇〇」は名前に変える）。')
 out.append('4. 電話番号など、上にない必須の欄があれば、私に聞く（一度教えた電話番号は、ほかの会社にも使ってよい）。本文の文字数に上限があれば、内容を変えずに短くして、送る前に見せる。')
 out.append('5. 最初の3社は、送信ボタンを押す前に入力した内容を見せて、私の「OK」を待つ。4社目からは、同じ形で入力できていれば、そのまま送ってよい（迷う欄があれば聞く）。')
 out.append('6. 送ったら、送信完了の画面が出たかを確かめる。reCAPTCHA などで止まったら、無理に進めず次へ進み、最後に報告する。')
@@ -69,6 +79,7 @@ for i, r in enumerate(form, 1):
     out.append(f'### {i}. {r["company"]}')
     out.append(f'送り先：{r["contact"]}')
     out.append(f'見つけた求人：{r["source_url"]}')
+    out.append('件名：' + subject(r))
     out.append('本文：\n```\n' + body(r, False) + '```\n')
 out.append('---ここまで---')
 open(f'sales/ClaudeInChrome用_送信の指示_{date}_HERP{len(form)}社.md', 'w', encoding='utf-8').write('\n'.join(out) + '\n')
@@ -76,6 +87,6 @@ open(f'sales/ClaudeInChrome用_送信の指示_{date}_HERP{len(form)}社.md', 'w
 # フォームの自動送信（scripts/form_sender/send_forms.js・.github/workflows/send-forms.yml）用の一覧。
 import os
 os.makedirs('sales/forms', exist_ok=True)
-json.dump([{'id': r['id'], 'company': r['company'], 'url': r['contact'], 'subject': SUBJECT, 'body': body(r, False)} for r in form],
+json.dump([{'id': r['id'], 'company': r['company'], 'url': r['contact'], 'subject': subject(r), 'body': body(r, False)} for r in form],
           open(f'sales/forms/{date}_HERP.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print('メール', len(mail), 'フォーム', len(form))
