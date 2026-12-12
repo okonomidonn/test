@@ -139,7 +139,7 @@ zaito_remote_head( $zaito_title, $zaito_desc, zaito_remote_url( $zaito_j['slug']
         <p style="white-space:pre-wrap"><?php echo esc_html( $zaito_j['content'] ); ?></p>
       </section>
 
-      <?php if ( ! empty( $zaito_j['conditions'] ) ) : ?>
+      <?php if ( ! empty( $zaito_j['conditions'] ) || ! empty( $zaito_j['conditions_more'] ) ) : ?>
       <section class="blk">
         <h2>労働条件</h2>
         <dl class="facts" style="margin-top:12px">
@@ -150,6 +150,16 @@ zaito_remote_head( $zaito_title, $zaito_desc, zaito_remote_url( $zaito_j['slug']
             <div><dt><?php echo esc_html( $zaito_ck ); ?></dt><dd style="font-weight:400"><?php echo esc_html( $zaito_cv ); ?></dd></div>
           <?php endforeach; ?>
         </dl>
+        <?php if ( ! empty( $zaito_j['conditions_more'] ) ) : ?>
+        <details class="cond-more" style="margin-top:12px">
+          <summary style="cursor:pointer;font-size:14px;color:var(--z-text-3,#4b5563)">そのほかの労働条件</summary>
+          <dl class="facts" style="margin-top:8px">
+            <?php foreach ( $zaito_j['conditions_more'] as $zaito_ck => $zaito_cv ) : ?>
+              <div><dt><?php echo esc_html( $zaito_ck ); ?></dt><dd style="font-weight:400"><?php echo esc_html( $zaito_cv ); ?></dd></div>
+            <?php endforeach; ?>
+          </dl>
+        </details>
+        <?php endif; ?>
       </section>
       <?php endif; ?>
 
