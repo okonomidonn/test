@@ -343,7 +343,7 @@ function zaito_direct_admin_tab_offers() {
         echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
         wp_nonce_field( 'zaito_direct_admin_fee_' . $a->ID );
         echo '<input type="hidden" name="action" value="zaito_direct_admin_fee"><input type="hidden" name="app_id" value="' . (int) $a->ID . '">';
-        echo '<input type="text" name="amount" value="' . esc_attr( get_post_meta( $a->ID, 'fee_amount', true ) ) . '" placeholder="金額（例: 30,000円）" style="width:150px"> ';
+        echo '<input type="text" name="amount" value="' . esc_attr( get_post_meta( $a->ID, 'fee_amount', true ) ) . '" placeholder="金額（例: 50,000円）" style="width:150px"> ';
         echo '<select name="fee_status">';
         foreach ( $fee_labels as $k => $l ) {
             echo '<option value="' . esc_attr( $k ) . '"' . selected( $fs, $k, false ) . '>' . esc_html( $l ) . '</option>';
@@ -482,7 +482,7 @@ function zaito_direct_admin_tab_settings() {
     echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
     wp_nonce_field( 'zaito_direct_admin_settings' );
     echo '<input type="hidden" name="action" value="zaito_direct_admin_settings"><table class="form-table"><tbody>';
-    echo '<tr><th>成果報酬の金額（初期値）</th><td><input type="text" name="fee_default" value="' . esc_attr( get_option( 'zaito_direct_fee_default', '' ) ) . '" placeholder="例: 30,000円" class="regular-text"><p class="description">内定が出たときの記録に、この金額が入ります（記録ごとにあとから変えられます）。空欄なら「未定」のまま記録します。企業の画面には表示しません。</p></td></tr>';
+    echo '<tr><th>成果報酬の金額（初期値）</th><td><input type="text" name="fee_default" value="' . esc_attr( get_option( 'zaito_direct_fee_default', '' ) ) . '" placeholder="例: 50,000円" class="regular-text"><p class="description">内定が出たときの記録に、この金額が入ります（記録ごとにあとから変えられます）。空欄なら「未定」のまま記録します。企業の画面には表示しません。</p></td></tr>';
     echo '<tr><th>運営へのお知らせ先</th><td><input type="email" name="ops_email" value="' . esc_attr( zaito_direct_ops_email() ) . '" class="regular-text"><p class="description">企業の登録・求人の審査依頼・応募・内定をこのアドレスに知らせます。</p></td></tr>';
     echo '</tbody></table><p><button class="button button-primary">保存</button></p></form>';
 }
