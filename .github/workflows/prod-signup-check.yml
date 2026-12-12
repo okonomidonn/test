@@ -1,0 +1,68 @@
+name: Prod signup check (登録とメール確認の数を日ごとに数える・読むだけ)
+
+# 2026-12-12 運営者「今日登録してくれた人、メール未確認が多すぎるのでは」。本番を読むだけ。メールは送らない。
+# 直近14日の学生の登録（zaito_interest）を日ごとに、登録数・確認済み・どこから来たか・アドレスの種類で数える。
+# リポジトリは公開なので、メールアドレス・名前・学校名はログに出さない（数だけ）。
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/prod-signup-check.yml"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+      - name: Count
+        run: |
+          cat > /tmp/c.php <<'PHP'
+          <?php
+          $since = wp_date( 'Y-m-d', time() - 13 * DAY_IN_SECONDS );
+          $ids = get_posts( array( 'post_type' => 'zaito_interest', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids', 'suppress_filters' => true, 'date_query' => array( array( 'after' => $since . ' 00:00:00', 'inclusive' => true ) ), 'orderby' => 'date', 'order' => 'ASC' ) );
+          $days = array();
+          foreach ( $ids as $id ) {
+              $d     = get_the_date( 'Y-m-d', $id );
+              $email = strtolower( (string) get_post_meta( $id, 'email', true ) );
+              $dom   = substr( strrchr( $email, '@' ), 1 );
+              $kind  = preg_match( '/^(gmail|googlemail)\.com$/', $dom ) ? 'gmail' : ( preg_match( '/(^|\.)ac\.jp$|\.edu$/', $dom ) ? '大学' : ( preg_match( '/icloud|me\.com|mac\.com/', $dom ) ? 'icloud' : ( preg_match( '/yahoo|ymail/', $dom ) ? 'yahoo' : ( preg_match( '/docomo|ezweb|au\.com|softbank|i\.softbank/', $dom ) ? '携帯' : ( preg_match( '/outlook|hotmail|live\./', $dom ) ? 'outlook' : 'その他' ) ) ) ) );
+              $via   = get_post_meta( $id, 'login_google', true ) ? 'Google' : ( get_post_meta( $id, 'login_line', true ) || get_post_meta( $id, 'line_user_id', true ) ? 'LINE' : 'メール' );
+              $ok    = function_exists( 'zaito_interest_verified' ) ? zaito_interest_verified( $id ) : (bool) get_post_meta( $id, 'verified', true );
+              $src   = (string) get_post_meta( $id, 'utm_source', true );
+              $src   = '' === $src ? ( (string) get_post_meta( $id, 'referrer', true ) !== '' ? 'referrer' : 'なし' ) : $src;
+              $test  = preg_match( '/zaito-work\.com$|example\.|e2e-/', $email ) ? 1 : 0;
+              if ( ! isset( $days[ $d ] ) ) $days[ $d ] = array( 'n' => 0, 'ok' => 0, 'test' => 0, 'via' => array(), 'kind' => array(), 'kind_ng' => array(), 'src' => array(), 'from' => array() );
+              $x = &$days[ $d ];
+              $x['n']++;
+              $x['test'] += $test;
+              if ( $ok ) $x['ok']++; else $x['kind_ng'][ $kind ] = ( $x['kind_ng'][ $kind ] ?? 0 ) + 1;
+              $x['via'][ $via ] = ( $x['via'][ $via ] ?? 0 ) + 1;
+              $x['kind'][ $kind ] = ( $x['kind'][ $kind ] ?? 0 ) + 1;
+              $x['src'][ $src ] = ( $x['src'][ $src ] ?? 0 ) + 1;
+              $f = (string) get_post_meta( $id, 'source', true );
+              $x['from'][ $f ] = ( $x['from'][ $f ] ?? 0 ) + 1;
+              unset( $x );
+          }
+          foreach ( $days as $d => $x ) {
+              echo "{$d} 登録 {$x['n']}（うち動作確認 {$x['test']}）・確認済み {$x['ok']}・未確認 " . ( $x['n'] - $x['ok'] ) . "\n";
+              echo "    登録のしかた " . json_encode( $x['via'], JSON_UNESCAPED_UNICODE ) . " ／ 登録した場所 " . json_encode( $x['from'], JSON_UNESCAPED_UNICODE ) . "\n";
+              echo "    アドレス " . json_encode( $x['kind'], JSON_UNESCAPED_UNICODE ) . " ／ 未確認のアドレス " . json_encode( $x['kind_ng'], JSON_UNESCAPED_UNICODE ) . "\n";
+              echo "    来た所 " . json_encode( $x['src'], JSON_UNESCAPED_UNICODE ) . "\n";
+          }
+          // メールの送信が失敗していないか：WordPress が覚えている直近の失敗（あれば）
+          $f = get_option( 'zaito_mail_failed_last' );
+          echo 'メール送信の失敗の記録: ' . ( $f ? json_encode( $f, JSON_UNESCAPED_UNICODE ) : 'なし（記録の仕組みがない場合も「なし」）' ) . "\n";
+          PHP
+          sed -i 's/^          //' /tmp/c.php
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=zaito-work.com/public_html eval-file -" < /tmp/c.php
