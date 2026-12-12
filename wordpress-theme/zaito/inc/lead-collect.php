@@ -102,6 +102,126 @@ function zaito_lc_find_contact( $site_url ) {
     return '';
 }
 
+/**
+ * 会社のサイトで公開されているメールアドレスを探す（2026-12-12 運営者「掲載営業を自動化したい」）。
+ * トップページと、会社概要・お問い合わせ・採用のページ（同じサイトの中で3ページまで）を見る。
+ * - 選ぶ順：問い合わせの窓口（info@・contact@ など）→ 採用の窓口（recruit@・saiyo@ など）→ そのほかの会社のアドレス。
+ * - 使わない：個人情報の窓口・送信専用・サーバー管理のアドレス、会社のサイトと違うドメインのアドレス。
+ * - そのページに「広告・営業のメールはお断り」の注意書きがあれば、そのサイトのアドレスは使わない（特定電子メール法）。
+ * 戻り値はアドレス（見つからなければ空）。
+ */
+function zaito_lc_find_mail( $site_url ) {
+    $site_host = preg_replace( '/^www\./', '', zaito_lc_host( $site_url ) );
+    if ( '' === $site_host ) {
+        return '';
+    }
+    $refuse = '/(営業|セールス|勧誘|売り込み|広告)[^。\n]{0,20}(お断り|ご遠慮|受け付けておりません|送らないで|お控え)/u';
+    $top    = zaito_lc_fetch( $site_url );
+    if ( '' === $top ) {
+        return '';
+    }
+    $pages = array( $top );
+    if ( preg_match_all( '/<a\s[^>]*href="([^"#]+)"[^>]*>([\s\S]{0,200}?)<\/a>/i', $top, $m, PREG_SET_ORDER ) ) {
+        $next = array();
+        foreach ( $m as $a ) {
+            $href  = html_entity_decode( $a[1] );
+            $label = wp_strip_all_tags( $a[2] );
+            if ( ! preg_match( '/会社概要|会社情報|企業情報|お問い?合わ?せ|問合せ|採用|company|about|corporate|contact|inquiry|recruit|careers?/iu', $href . ' ' . $label ) ) {
+                continue;
+            }
+            $url = WP_Http::make_absolute_url( $href, $site_url );
+            if ( false === strpos( zaito_lc_host( $url ), $site_host ) || preg_match( '/\.(pdf|jpe?g|png|zip)$/i', $url ) ) {
+                continue;
+            }
+            $next[ $url ] = true;
+            if ( count( $next ) >= 3 ) {
+                break;
+            }
+        }
+        foreach ( array_keys( $next ) as $url ) {
+            $page = zaito_lc_fetch( $url );
+            if ( '' !== $page ) {
+                $pages[] = $page;
+            }
+        }
+    }
+    $found = array();
+    foreach ( $pages as $page ) {
+        $text = html_entity_decode( wp_strip_all_tags( preg_replace( '/<(script|style)[\s\S]*?<\/\1>/i', ' ', $page ) ) );
+        if ( preg_match( $refuse, $text ) ) {
+            return ''; // 営業のメールを断っているサイト
+        }
+        // mailto: と、本文に書かれたアドレス（「＠」「(at)」で書かれたものも）
+        $src = $page . ' ' . str_replace( array( '＠', '(at)', '[at]', '（at）', ' at ' ), '@', $text );
+        if ( preg_match_all( '/([a-z0-9][a-z0-9._+-]*)@([a-z0-9-]+(?:\.[a-z0-9-]+)+)/i', $src, $mm, PREG_SET_ORDER ) ) {
+            foreach ( $mm as $x ) {
+                $mail   = strtolower( $x[1] . '@' . $x[2] );
+                $domain = strtolower( $x[2] );
+                if ( ! is_email( $mail ) || ( $domain !== $site_host && substr( $domain, -strlen( '.' . $site_host ) ) !== '.' . $site_host && substr( $site_host, -strlen( '.' . $domain ) ) !== '.' . $domain ) ) {
+                    continue; // 会社のサイトと違うドメイン
+                }
+                if ( preg_match( '/^(privacy|kojinjoho|personal|no-?reply|do-?not-?reply|postmaster|webmaster|abuse|admin|root|mailer-daemon|example|test|sample\w*|xxx\w*|your\w*|name|mail-?address)\b/', $mail ) || preg_match( '/\.(png|jpe?g|gif|svg|webp)$/', $mail ) ) {
+                    continue;
+                }
+                $found[ $mail ] = true;
+            }
+        }
+    }
+    if ( ! $found ) {
+        return '';
+    }
+    $mails = array_keys( $found );
+    foreach ( array( '/^(info|contact|inquiry|toiawase|otoiawase|support|hello|mail|office|pr)[@._+-]/', '/^(recruit|saiyo|jinji|hr|career|careers|job|jobs)[@._+-]/' ) as $re ) {
+        foreach ( $mails as $mail ) {
+            if ( preg_match( $re, $mail ) ) {
+                return $mail;
+            }
+        }
+    }
+    return $mails[0];
+}
+
+/**
+ * 営業先の会社に、サイトで公開されているメールアドレスを探して残す（_zl_mail）。
+ * 連絡先が空の会社は、連絡先にも入れる。毎日の収集のあとに、まだ探していない会社を少しずつ見る。
+ */
+function zaito_lc_fill_mail( $limit = 30 ) {
+    $ids = get_posts( array(
+        'post_type'        => 'zaito_lead',
+        'post_status'      => 'any',
+        'posts_per_page'   => -1,
+        'fields'           => 'ids',
+        'suppress_filters' => true,
+        'meta_query'       => array( array( 'key' => '_zl_status', 'value' => array( 'candidate', 'approved' ), 'compare' => 'IN' ) ),
+    ) );
+    $looked = 0;
+    $hit    = 0;
+    foreach ( $ids as $id ) {
+        if ( $looked >= $limit ) {
+            break;
+        }
+        if ( get_post_meta( $id, '_zl_mail_checked', true ) ) {
+            continue;
+        }
+        $site = zaito_lead_get( $id, 'site_url' );
+        update_post_meta( $id, '_zl_mail_checked', current_time( 'Y-m-d' ) );
+        if ( '' === $site ) {
+            continue;
+        }
+        $looked++;
+        $mail = zaito_lc_find_mail( $site );
+        if ( '' === $mail ) {
+            continue;
+        }
+        update_post_meta( $id, '_zl_mail', $mail );
+        if ( '' === zaito_lead_get( $id, 'contact' ) ) {
+            update_post_meta( $id, '_zl_contact', $mail );
+        }
+        $hit++;
+    }
+    return array( 'looked' => $looked, 'hit' => $hit );
+}
+
 /* ---------- HERP ---------- */
 
 function zaito_lc_herp_types() {
@@ -241,6 +361,8 @@ function zaito_lead_collect_run() {
     }
     $h   = zaito_lc_collect_herp();
     $msg = 'leads: HERP 見た会社 ' . $h['seen'] . '・新しい候補 ' . $h['added'] . '・既知 ' . $h['known'];
+    $f   = zaito_lc_fill_mail( 30 );
+    $msg .= '・メールを探した ' . $f['looked'] . '社（見つかった ' . $f['hit'] . '社）';
     update_option( 'zaito_lc_last', array( 'at' => current_time( 'Y-m-d H:i' ), 'msg' => $msg ), false );
     return $msg;
 }

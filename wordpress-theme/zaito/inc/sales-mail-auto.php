@@ -2,7 +2,7 @@
 /**
  * 掲載営業のメールを、サーバーが毎日少しずつ自動で送る（2026-12-12 運営者「掲載営業を自動化したい」）。
  *
- * - 送るのは、営業先リストで「送信OK」になっていて、連絡先がメールアドレスの会社だけ。
+ * - 送るのは、営業先リストで「送信OK」になっていて、メールアドレスが分かっている会社だけ（連絡先がメール、または会社のサイトで見つけたアドレス）。
  *   「送信OK」にするのは運営者（管理画面「求人 > 営業先リスト」のボタン）。自動で送信OKにはしない。
  * - 平日10時の Cron（cron/sales-mail.php）から zaito_lm_run() を呼ぶ。1日に送るのは ZAITO_LM_DAILY 社まで。土日は送らない。
  * - 差出人は info@zaito-work.com。控えとして info@ にも BCC で送る。返信は info@ に届き、毎朝のメール確認で拾う。
@@ -18,6 +18,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 define( 'ZAITO_LM_DAILY', 20 );
 define( 'ZAITO_LM_SUBJECT', '御社の求人をzaitoに掲載していただけないでしょうか' );
+
+/**
+ * その会社に送るメールアドレス。会社のサイトで見つけたアドレス（_zl_mail。inc/lead-collect.php）か、
+ * 連絡先そのものがメールアドレスならそれ。なければ空。
+ */
+function zaito_lm_address( $id ) {
+    $mail = trim( (string) get_post_meta( $id, '_zl_mail', true ) );
+    if ( '' !== $mail && zaito_lm_is_mail( $mail ) ) {
+        return strtolower( $mail );
+    }
+    $contact = trim( (string) zaito_lead_get( $id, 'contact' ) );
+    return zaito_lm_is_mail( $contact ) ? strtolower( $contact ) : '';
+}
 
 /** 連絡先がメールアドレスか（フォームのURLではないか）。 */
 function zaito_lm_is_mail( $contact ) {
@@ -71,7 +84,7 @@ function zaito_lm_queue( $limit = -1 ) {
     ) );
     $out = array();
     foreach ( $ids as $id ) {
-        if ( get_post_meta( $id, '_zl_mail_tried', true ) || ! zaito_lm_is_mail( zaito_lead_get( $id, 'contact' ) ) ) {
+        if ( get_post_meta( $id, '_zl_mail_tried', true ) || '' === zaito_lm_address( $id ) ) {
             continue;
         }
         $out[] = (int) $id;
@@ -82,7 +95,7 @@ function zaito_lm_queue( $limit = -1 ) {
     return $out;
 }
 
-/** 候補のうち、連絡先がメールの会社の ID。 */
+/** 候補のうち、メールアドレスが分かる会社の ID。 */
 function zaito_lm_candidates() {
     $ids = get_posts( array(
         'post_type'        => 'zaito_lead',
@@ -93,7 +106,7 @@ function zaito_lm_candidates() {
         'meta_query'       => array( array( 'key' => '_zl_status', 'value' => 'candidate' ) ),
     ) );
     return array_values( array_filter( array_map( 'intval', $ids ), function ( $id ) {
-        return zaito_lm_is_mail( zaito_lead_get( $id, 'contact' ) );
+        return '' !== zaito_lm_address( $id );
     } ) );
 }
 
@@ -121,7 +134,8 @@ function zaito_lm_run() {
         return $msg( '送信OKでメールの会社がないので、送らなかった' );
     }
     $headers = array(
-        'From: zaito <info@zaito-work.com>',
+        // 名前の欄で何の会社か分かるように（12/12 運営者が共有した X の投稿「営業メールは名前欄で読まれている」）
+        'From: zaito 大学生の在宅求人サイト <info@zaito-work.com>',
         'Reply-To: info@zaito-work.com',
         'Bcc: info@zaito-work.com',
         'Content-Type: text/plain; charset=UTF-8',
@@ -133,7 +147,7 @@ function zaito_lm_run() {
         // 同じ会社に二度送らないよう、送る前に印を付ける（途中で止まっても、次の日にもう一度は送らない）。
         update_post_meta( $id, '_zl_mail_tried', $today );
         $note = (string) zaito_lead_get( $id, 'note' );
-        $ok   = wp_mail( trim( zaito_lead_get( $id, 'contact' ) ), ZAITO_LM_SUBJECT, zaito_lm_body( $id, $name ), $headers );
+        $ok   = wp_mail( zaito_lm_address( $id ), ZAITO_LM_SUBJECT, zaito_lm_body( $id, $name ), $headers );
         if ( $ok ) {
             zaito_lead_set_status( $id, 'sent' );
             update_post_meta( $id, '_zl_note', trim( $note . "\n" . $today . ' メールで自動送信' ) );
@@ -167,7 +181,7 @@ function zaito_lm_handle_post() {
             zaito_lead_set_status( $id, 'approved' );
             $n++;
         }
-        return "候補のうち、連絡先がメールの {$n}社を「送信OK」にしました。平日の10時に " . ZAITO_LM_DAILY . '社ずつ自動で送ります。';
+        return "候補のうち、アドレスが分かる {$n}社を「送信OK」にしました。平日の10時に " . ZAITO_LM_DAILY . '社ずつ自動で送ります。';
     }
     return '';
 }
@@ -182,8 +196,8 @@ function zaito_lm_render_box() {
     ?>
     <div style="background:#fff;border:1px solid #c3c4c7;border-radius:6px;padding:12px 16px;margin:16px 0;max-width:900px">
       <h2 style="margin:0 0 6px">メールの自動送信</h2>
-      <p style="margin:0 0 8px">「送信OK」で、連絡先がメールアドレスの会社に、平日の10時に <?php echo (int) ZAITO_LM_DAILY; ?>社ずつ info@zaito-work.com から掲載のお願いを送ります。送った会社は自動で「送った」になります。フォームの会社には送りません（週に1回、Chrome でまとめて送ります）。</p>
-      <p style="margin:0 0 8px"><b>送る予定：<?php echo (int) $queue; ?>社</b>（送信OK・メール）　／　候補のうちメールの会社：<?php echo (int) $cands; ?>社　／
+      <p style="margin:0 0 8px">「送信OK」で、メールアドレスが分かっている会社（連絡先がフォームでも、サイトにアドレスが載っていれば対象）に、平日の10時に <?php echo (int) ZAITO_LM_DAILY; ?>社ずつ info@zaito-work.com から掲載のお願いを送ります。送った会社は自動で「送った」になります。アドレスが分からないフォームだけの会社には送りません（週に1回、Chrome でまとめて送ります）。</p>
+      <p style="margin:0 0 8px"><b>送る予定：<?php echo (int) $queue; ?>社</b>（送信OK・アドレスあり）　／　候補のうちアドレスが分かる会社：<?php echo (int) $cands; ?>社　／
         <?php echo is_array( $last ) ? esc_html( '前回：' . $last['at'] . '（' . $last['msg'] . '）' ) : 'まだ一度も動いていません。'; ?>
         <?php echo $paused ? '<b style="color:#b32d2e">　いまは止めています。</b>' : ''; ?></p>
       <form method="post" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px">
@@ -194,10 +208,10 @@ function zaito_lm_render_box() {
         <button class="button">保存</button>
       </form>
       <?php if ( $cands ) : ?>
-      <form method="post" onsubmit="return confirm('候補のうち、連絡先がメールの <?php echo (int) $cands; ?>社を「送信OK」にします。次の平日の10時から、 <?php echo (int) ZAITO_LM_DAILY; ?>社ずつ自動で送ります。よろしいですか？');" style="margin:0">
+      <form method="post" onsubmit="return confirm('候補のうち、アドレスが分かる <?php echo (int) $cands; ?>社を「送信OK」にします。次の平日の10時から、 <?php echo (int) ZAITO_LM_DAILY; ?>社ずつ自動で送ります。よろしいですか？');" style="margin:0">
         <?php wp_nonce_field( 'zaito_lm' ); ?>
         <input type="hidden" name="zl_lm_action" value="approve">
-        <button class="button button-primary">候補のうちメールの<?php echo (int) $cands; ?>社を「送信OK」にする</button>
+        <button class="button button-primary">候補のうちアドレスが分かる<?php echo (int) $cands; ?>社を「送信OK」にする</button>
         <span class="description">1社ずつ選びたいときは、下の一覧でチェックを入れて「送信OK」にしてください。</span>
       </form>
       <?php endif; ?>

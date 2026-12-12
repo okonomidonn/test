@@ -32,7 +32,8 @@ const LIMIT = parseInt(opt('limit', '999'), 10);
 const OUT = opt('out', 'form-results');
 const TEL = process.env.ZAITO_SALES_TEL || '';
 const EMAIL = 'info@zaito-work.com';
-const COMPANY = 'zaito';
+// 会社名の欄で何の会社か分かるように（12/12 運営者が共有した X の投稿「営業メールは名前欄で読まれている」）
+const COMPANY = 'zaito（大学生の在宅求人サイト）';
 const SITE = 'https://zaito-work.com/';
 
 if (!listFile || !['dry', 'send'].includes(MODE)) {
