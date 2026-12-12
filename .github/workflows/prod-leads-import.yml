@@ -57,6 +57,21 @@ jobs:
           $lines = array_filter( preg_split( '/\r\n|\r|\n/', $csv ), 'strlen' );
           echo "CSVの行: " . max( 0, count( $lines ) - 1 ) . "社分\n";
           echo "いまの営業先リスト: " . json_encode( zaito_lead_counts(), JSON_UNESCAPED_UNICODE ) . "\n";
+          if ( 'skip_freelance' === $mode ) {
+              // 12/12 運営者の了承。HERP の業務委託（FREELANCE）の求人から集めた候補は、経験者向けの専門職がほとんどなので「送らない」にする。
+              $ids = get_posts( array( 'post_type' => 'zaito_lead', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids', 'suppress_filters' => true, 'meta_query' => array( array( 'key' => '_zl_status', 'value' => array( 'candidate', 'approved' ), 'compare' => 'IN' ) ) ) );
+              $n = 0;
+              foreach ( $ids as $id ) {
+                  $note = zaito_lead_get( $id, 'note' );
+                  if ( 'HERP' !== zaito_lead_get( $id, 'source' ) || false === strpos( $note, '（業務委託）から自動で追加' ) ) continue;
+                  zaito_lead_set_status( $id, 'skip' );
+                  update_post_meta( $id, '_zl_note', trim( $note . "\n" . current_time( 'Y-m-d' ) . ' 送らない：業務委託の求人から集めた候補（経験者向けの専門職が多く、学生向けではない）' ) );
+                  $n++;
+              }
+              echo "「送らない」にした（業務委託から集めた候補）: {$n}社\n";
+              echo "いまの営業先リスト: " . json_encode( zaito_lead_counts(), JSON_UNESCAPED_UNICODE ) . "\n";
+              exit( 0 );
+          }
           if ( 'approve_forms' === $mode ) {
               // 12/12 運営者「フォームの20社も送信OKにして」。候補のうち、連絡先がフォーム（URL）の HERP の会社だけを送信OKにし、1行ずつJSONで出す。
               $ids = get_posts( array( 'post_type' => 'zaito_lead', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids', 'suppress_filters' => true, 'meta_query' => array( array( 'key' => '_zl_status', 'value' => 'candidate' ) ) ) );
