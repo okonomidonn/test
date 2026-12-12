@@ -1,0 +1,9 @@
+[
+ {"company": "SIGQ", "status": "skip", "note": "送らなかった：フォームに「営業・勧誘・広告掲載などを目的としたお問い合わせはお断り」"},
+ {"company": "株式会社Fan", "status": "skip", "note": "送らなかった：求人が「本社勤務」で完全在宅ではない（運営者の判断）"},
+ {"company": "株式会社　ClaN Entertainment", "status": "sent", "note": "Chromeでフォームから送信（12/12）"},
+ {"company": "株式会社エニセンス", "status": "sent", "note": "Chromeでフォームから送信（12/12）"},
+ {"company": "SOEL株式会社", "status": "sent", "note": "Chromeでフォームから送信（12/12）"},
+ {"company": "株式会社TORIHADA", "status": "sent", "note": "Chromeでフォームから送信（12/12）"},
+ {"company": "株式会社センターグローブ", "status": "approved", "note": "Chromeで送信しようとしたが「送信中」のまま進まず止まった（12/12・2回目）。送り直していない"}
+]
