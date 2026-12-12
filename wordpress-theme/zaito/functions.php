@@ -1965,6 +1965,8 @@ require_once get_template_directory() . '/inc/sales-preview.php';
 require_once get_template_directory() . '/inc/sales-leads.php';
 // 営業先の候補を求人サイトから自動で集める（毎日の Cron から。2026-12-08）
 require_once get_template_directory() . '/inc/lead-collect.php';
+// 営業先リストの「送信OK」でメールの会社に、平日10時に少しずつ自動で送る（cron/sales-mail.php から。2026-12-12）
+require_once get_template_directory() . '/inc/sales-mail-auto.php';
 // まとめ求人（/remote/）: 公開されている完全在宅の求人を運営が確認してまとめたもの
 require_once get_template_directory() . '/inc/remote-jobs.php';
 

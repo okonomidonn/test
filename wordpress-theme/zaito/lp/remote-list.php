@@ -208,7 +208,6 @@ $zaito_card = function ( $j ) {
     }
     $chips  = array_slice( $chips, 0, 4 );
     $where  = false !== mb_strpos( (string) $j['remote'], '全国' ) ? '完全在宅・全国どこからでも' : '完全在宅';
-    $listed = ! empty( $j['listed'] ) ? $j['listed'] : $j['checked'];
     ?>
     <li class="card t-<?php echo esc_attr( $g[2] ); ?><?php echo ! empty( $j['closed'] ) ? ' closed' : ''; ?>" data-group="<?php echo esc_attr( $g[0] ); ?>" data-slug="<?php echo esc_attr( $j['slug'] ); ?>"<?php echo zaito_remote_card_attrs( $j ); // 数値と0/1だけ ?>>
       <a href="<?php echo esc_url( zaito_remote_url( $j['slug'] ) ); ?>">
@@ -235,7 +234,6 @@ $zaito_card = function ( $j ) {
             <?php if ( ! empty( $j['pay_extra'] ) ) : ?><span class="px">＋<?php echo esc_html( $j['pay_extra'] ); ?></span><?php endif; ?>
             <?php if ( ! empty( $j['contract'] ) ) : ?><span class="kt"><?php echo esc_html( preg_replace( '/（.*$/u', '', $j['contract'] ) ); ?></span><?php endif; ?>
           </div>
-          <p class="meta"><?php echo esc_html( date_i18n( 'n月j日', strtotime( $listed ) ) ); ?>に掲載</p>
         </div>
       </a>
       <?php if ( empty( $j['closed'] ) ) : ?>

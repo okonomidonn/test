@@ -354,7 +354,8 @@ function zaito_lead_render_page() {
     if ( ! current_user_can( 'manage_options' ) ) {
         wp_die( 'この画面を表示する権限がありません。' );
     }
-    $notice   = zaito_lead_handle_post();
+    $notice   = function_exists( 'zaito_lm_handle_post' ) ? zaito_lm_handle_post() : '';
+    $notice   = $notice ? $notice : zaito_lead_handle_post();
     $statuses = zaito_lead_statuses();
     $sizes    = zaito_lead_sizes();
     $counts   = zaito_lead_counts();
@@ -386,6 +387,7 @@ function zaito_lead_render_page() {
       <?php if ( $notice ) : ?>
         <div class="notice notice-success"><p><?php echo esc_html( $notice ); ?></p></div>
       <?php endif; ?>
+      <?php if ( function_exists( 'zaito_lm_render_box' ) ) { zaito_lm_render_box(); } ?>
       <?php $zl_last = get_option( 'zaito_lc_last' ); ?>
       <p class="description">候補は毎朝、求人サイト（今は HERP のフルリモート求人）から自動で集めています。<?php echo is_array( $zl_last ) ? esc_html( '前回：' . $zl_last['at'] . '（' . $zl_last['msg'] . '）' ) : 'まだ一度も動いていません。'; ?></p>
 
