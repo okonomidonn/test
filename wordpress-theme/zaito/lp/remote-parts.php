@@ -371,6 +371,7 @@ if ( ! function_exists( 'zaito_remote_footer' ) ) {
   <div class="ft-b"><span>運営：zaito 運営事務局</span><small>Copyright © zaito</small></div>
   <div class="logo ft-big" aria-hidden="true">za<span>i</span>to</div>
 </div></footer>
+<script src="<?php echo esc_url( zaito_lp_asset( 'mail-hint.js' ) ); ?>" defer></script>
 <script src="<?php echo esc_url( zaito_lp_asset( 'fav.js' ) ); ?>" data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-my="<?php echo esc_url( home_url( '/mypage/' ) ); ?>"></script>
         <?php
     }

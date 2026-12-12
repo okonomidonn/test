@@ -22,7 +22,7 @@ $zaito_ajax = admin_url( 'admin-ajax.php' );
   <h1>マイページ</h1>
   <p class="lead" id="zmy-who">読み込んでいます…</p>
   <div class="my-verify" id="zmy-verify" role="status" hidden>
-    <p><b>メールアドレスの確認がまだです</b>確認メールのリンクを押してください。</p>
+    <p><b>メールアドレスの確認がまだです</b>確認メールのリンクを押してください。届かないときは、迷惑メールのフォルダも見てください。大学や携帯会社のアドレスでは届かないことがあるので、Gmail や iCloud で登録し直すか、Google・LINE でログインすると確実です。</p>
     <button type="button" class="btn btn-g" id="zmy-verify-send">確認メールを送り直す</button>
     <span class="my-ok" id="zmy-verify-sent" hidden>送りました。メールのリンクを押してください。</span>
   </div>
