@@ -38,7 +38,7 @@ zaito_guide_stats( array(
 
 zaito_guide_summary( array(
     '仕事は大きく<b>イラスト・作画</b>、<b>デザイン</b>、<b>動画・モーション</b>の3つ',
-    'ほとんどの求人で<b>作品（ポートフォリオ）の提出</b>が選考の中心になる',
+    'イラストの求人では、<b>作品（ポートフォリオ）の提出</b>が選考の中心になる',
     '業務委託の仕事は、<b>報酬の決まり方・著作権・確定申告</b>を応募前に確かめる',
 ) );
 zaito_guide_toc( array(
@@ -63,7 +63,7 @@ zaito_guide_note( 'point', '絵柄が合うかで選ぶ', 'イラストの求人
 <h2 id="design">デザインの仕事</h2>
 <?php
 if ( $zaito_design ) {
-    zaito_guide_kind( 'design-list', 'デザイン', 'Webサイトやアプリの画面、広告のバナー、SNS投稿の画像などをつくる仕事です。インターンとして時給で働く求人もあります。', zaito_guide_by_pay( $zaito_design ), array(), 6 );
+    zaito_guide_kind( 'design-list', 'デザイン', 'Webサイトやアプリの画面、広告のバナー、YouTubeのサムネイル、SNS投稿の画像などをつくる仕事です。', zaito_guide_by_pay( $zaito_design ), array(), 6 );
 } else {
     echo '<p>いま掲載中の、デザインの求人はありません。</p>';
 }
@@ -72,7 +72,7 @@ if ( $zaito_design ) {
 <h2 id="motion">動画・モーションの仕事</h2>
 <?php
 if ( $zaito_motion ) {
-    zaito_guide_kind( 'motion-list', '動画・モーション', 'ショート動画の編集や、製品紹介の映像、アプリの動きをつくる仕事です。After EffectsやPremiere Proなどのソフトを使います。', zaito_guide_by_pay( $zaito_motion ), array(), 6 );
+    zaito_guide_kind( 'motion-list', '動画・モーション', 'ショート動画の撮影・編集や、アプリの画面の動き（モーション）をつくる仕事です。Premiere ProやAfter Effectsなどのソフトを使うことが多いです。', zaito_guide_by_pay( $zaito_motion ), array(), 6 );
 } else {
     echo '<p>いま掲載中の、動画・モーションの求人はありません。</p>';
 }
