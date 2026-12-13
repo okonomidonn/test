@@ -17,7 +17,7 @@ if ( ! function_exists( 'zaito_remote_group' ) ) {
             array( '教育', array( '教育', '学習' ), 'school', 'c' ),
             array( 'ライティング・編集', array( 'ライティング', '編集', 'ライター' ), 'edit_note', 'd' ),
             array( 'エンジニア', array( 'エンジニア' ), 'code', 'b' ),
-            array( 'デザイン・動画', array( 'デザイン', '動画' ), 'palette', 'f' ),
+            array( 'デザイン・動画', array( 'デザイン', '動画', 'イラスト' ), 'palette', 'f' ),
             array( '営業・電話', array( '営業', 'テレアポ', 'セールス', '電話' ), 'call', 'g' ),
             array( '事務・サポート', array( '事務', 'アシスタント', '秘書', 'サポート' ), 'support_agent', 'e' ),
         );
