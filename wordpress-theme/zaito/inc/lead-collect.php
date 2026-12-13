@@ -225,8 +225,27 @@ function zaito_lc_fill_mail( $limit = 30 ) {
 /* ---------- HERP ---------- */
 
 function zaito_lc_herp_types() {
-    // 業務委託（FREELANCE）は、経験者向けの専門職（エンジニア・医師・PMなど）がほとんどで、学生向けの営業先にならないので集めない（2026-12-12）。
-    return array( 'INTERNSHIP' => 'インターン', 'PART_TIME' => 'アルバイト' );
+    // 業務委託（FREELANCE）は経験者向けの専門職が多いので、学生が応募できる求人だけを拾う（zaito_lc_herp_student_ok。2026-12-13 運営者「業務委託の求人も取り入れて」）。
+    return array( 'INTERNSHIP' => 'インターン', 'PART_TIME' => 'アルバイト', 'FREELANCE' => '業務委託' );
+}
+
+/**
+ * 業務委託の求人が、学生も応募できるものか。求人ページの本文に「学生・大学生・インターン・未経験」があり、
+ * 「経験〇年以上」が必須になっていないものだけ true。
+ */
+function zaito_lc_herp_student_ok( $job_url ) {
+    $page = zaito_lc_fetch( $job_url );
+    if ( '' === $page ) {
+        return false;
+    }
+    $text = html_entity_decode( wp_strip_all_tags( preg_replace( '/<(script|style)[\s\S]*?<\/\1>/i', ' ', $page ) ) );
+    $i    = strpos( $text, '求人概要' );
+    $j    = strpos( $text, 'このポジションとのスキルギャップ' );
+    $body = false !== $i ? substr( $text, $i, false !== $j && $j > $i ? $j - $i : 20000 ) : $text;
+    if ( ! preg_match( '/学生|大学生|インターン|未経験/u', $body ) ) {
+        return false;
+    }
+    return ! preg_match( '/(実務)?経験[0-9０-９一二三四五]+年以上|[0-9０-９]+年以上の(実務)?経験/u', $body );
 }
 
 /** フルリモートの求人一覧から、会社のslug => array( 求人のURL, 種類 ) を集める。 */
@@ -310,6 +329,10 @@ function zaito_lc_collect_herp() {
             break; // 残りは次の日に
         }
         $done++;
+        if ( 'FREELANCE' === $info[1] && ! zaito_lc_herp_student_ok( $info[0] ) ) {
+            $seen_slugs[ $slug ] = current_time( 'Y-m-d' ); // 学生向けでない業務委託の求人だけの会社は、候補に入れない
+            continue;
+        }
         $c = zaito_lc_herp_company( $slug );
         if ( ! $c || '' === $c['company'] ) {
             continue;
