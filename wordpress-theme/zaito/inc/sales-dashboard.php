@@ -543,7 +543,7 @@ function zaito_sales_dash_collect( $base ) {
     $mlast = get_option( 'zaito_lc_mail_last' );
     $sizes = zaito_lead_sizes();
     echo '<div class="zsd-card" style="margin-bottom:18px"><h2>候補を集める</h2>';
-    echo '<p>毎朝6時15分に、HERP のフルリモートの求人（インターン・アルバイト・業務委託）と、Infra・ゼロワンインターンの在宅可の長期インターンから、まだリストにない会社を自動で集め、会社のサイトでメールアドレスも探しています。待たずに今すぐ動かすこともできます。</p>';
+    echo '<p>毎朝6時15分に、HERP のフルリモートの求人（インターン・アルバイト・業務委託）と、Infra の在宅可の長期インターンから、まだリストにない会社を自動で集め、会社のサイトでメールアドレスも探しています。待たずに今すぐ動かすこともできます。</p>';
     echo '<p class="zsd-muted">前回の候補集め：' . ( is_array( $last ) ? esc_html( $last['at'] . '（' . $last['msg'] . '）' ) : 'まだ一度も動いていません' ) . '<br>前回のアドレス探し（このボタンから）：' . ( is_array( $mlast ) ? esc_html( $mlast['at'] . '（' . $mlast['msg'] . '）' ) : 'まだありません' ) . '</p>';
     echo '<form method="post" style="display:inline-block;margin-right:8px">';
     wp_nonce_field( 'zaito_sales_dash' );

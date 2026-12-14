@@ -526,8 +526,7 @@ function zaito_lead_collect_run() {
     $msg = 'leads: HERP 見た会社 ' . $h['seen'] . '・新しい候補 ' . $h['added'] . '・既知 ' . $h['known'];
     $i   = zaito_lc_collect_infra();
     $msg .= '／Infra 見た募集 ' . $i['seen'] . '・新しい候補 ' . $i['added'] . '・既知 ' . $i['known'];
-    $z   = zaito_lc_collect_01intern();
-    $msg .= '／ゼロワン 見た募集 ' . $z['seen'] . '・新しい候補 ' . $z['added'] . '・既知 ' . $z['known'];
+    // ゼロワンインターン（zaito_lc_collect_01intern）は、会社のサイトが載っておらず連絡先が見つからないので、毎日の候補集めでは動かさない（12/14 運営者）
     $f   = zaito_lc_fill_mail( 30 );
     $msg .= '・メールを探した ' . $f['looked'] . '社（見つかった ' . $f['hit'] . '社）';
     update_option( 'zaito_lc_last', array( 'at' => current_time( 'Y-m-d H:i' ), 'msg' => $msg ), false );

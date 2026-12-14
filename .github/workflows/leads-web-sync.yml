@@ -1,0 +1,79 @@
+name: Leads web sync (検索の定時タスクと本番の営業先リストをつなぐ)
+
+# 2026-12-14 運営者「検索の定時タスクを直して」。定時タスクのセッションに gh がなくても、git の push だけでつながるようにする。
+# - sales/leads/request_nocontact.txt が push されたら：本番から「連絡先なしの候補」（ゼロワンインターンから集めた会社は除く）を読み、
+#   sales/leads/nocontact.json に書いてコミットする（会社名・見つけた求人のURLなど公開されている情報だけ）。
+# - sales/leads/web_*.json が push されたら：prod-leads-import.yml を mode=import_contacts で動かして本番に取り込む。
+on:
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - "sales/leads/request_nocontact.txt"
+      - "sales/leads/web_*.json"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: leads-web-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Which files changed
+        id: files
+        run: |
+          git diff --name-only HEAD~1 HEAD > /tmp/changed.txt || true
+          cat /tmp/changed.txt
+          grep -q '^sales/leads/request_nocontact.txt$' /tmp/changed.txt && echo "export=1" >> "$GITHUB_OUTPUT" || true
+          web=$(grep -E '^sales/leads/web_[0-9_-]+\.json$' /tmp/changed.txt | tail -1 || true)
+          [ -n "$web" ] && echo "web=$(basename "$web")" >> "$GITHUB_OUTPUT" || true
+      - name: Import the search results
+        if: steps.files.outputs.web != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST repos/${{ github.repository }}/actions/workflows/prod-leads-import.yml/dispatches -f ref=claude/zaito-job-site-uqgb9o -f 'inputs[mode]=import_contacts' -f "inputs[mailfile]=${{ steps.files.outputs.web }}"
+          echo "取り込みを始めた: ${{ steps.files.outputs.web }}"
+      - name: Set up SSH
+        if: steps.files.outputs.export == '1'
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+      - name: Export the candidates without contact
+        if: steps.files.outputs.export == '1'
+        run: |
+          cat > /tmp/e.php <<'PHP'
+          <?php
+          if ( 'zaito-work.com' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) { exit( 1 ); }
+          $ids = get_posts( array( 'post_type' => 'zaito_lead', 'post_status' => 'any', 'posts_per_page' => 200, 'fields' => 'ids', 'orderby' => 'date', 'order' => 'ASC', 'suppress_filters' => true, 'meta_query' => array( array( 'key' => '_zl_status', 'value' => 'candidate' ), array( 'key' => '_zl_web_looked', 'compare' => 'NOT EXISTS' ) ) ) );
+          $out = array();
+          foreach ( $ids as $id ) {
+              if ( '' !== zaito_lead_get( $id, 'contact' ) || '' !== zaito_lead_get( $id, 'site_url' ) ) continue;
+              if ( 'ゼロワンインターン' === zaito_lead_get( $id, 'source' ) ) continue; // 検索で見つかりにくいので探さない（12/14 運営者）
+              $out[] = array( 'id' => $id, 'company' => html_entity_decode( get_the_title( $id ), ENT_QUOTES ), 'job_title' => zaito_lead_get( $id, 'job_title' ), 'source_url' => zaito_lead_get( $id, 'source_url' ) );
+              if ( count( $out ) >= 30 ) break;
+          }
+          echo wp_json_encode( array( 'exported_at' => current_time( 'Y-m-d H:i' ), 'leads' => $out ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT );
+          PHP
+          sed -i 's/^          //' /tmp/e.php
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=zaito-work.com/public_html eval-file -" < /tmp/e.php > sales/leads/nocontact.json
+          python3 -c "import json;d=json.load(open('sales/leads/nocontact.json'));print('連絡先なしの候補:', len(d['leads']), '社')"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sales/leads/nocontact.json
+          git commit -m "連絡先なしの候補の一覧を更新（検索の定時タスク用）" || exit 0
+          for i in 1 2 3; do git pull --no-rebase --no-edit origin claude/zaito-job-site-uqgb9o && git push origin HEAD:claude/zaito-job-site-uqgb9o && break; sleep 5; done

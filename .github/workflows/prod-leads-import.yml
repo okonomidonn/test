@@ -118,6 +118,7 @@ jobs:
               $n = 0;
               foreach ( $ids as $id ) {
                   if ( '' !== zaito_lead_get( $id, 'contact' ) || '' !== zaito_lead_get( $id, 'site_url' ) ) continue;
+                  if ( 'ゼロワンインターン' === zaito_lead_get( $id, 'source' ) ) continue;
                   echo 'NOCONTACT ' . wp_json_encode( array( 'id' => $id, 'company' => get_the_title( $id ), 'job_title' => zaito_lead_get( $id, 'job_title' ), 'source_url' => zaito_lead_get( $id, 'source_url' ) ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . "\n";
                   if ( ++$n >= 30 ) break;
               }
