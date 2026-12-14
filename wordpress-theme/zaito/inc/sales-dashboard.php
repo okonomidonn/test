@@ -450,6 +450,9 @@ function zaito_sales_dash_handle_post() {
         return 'approve' === $action ? "{$n}社を「送信OK」にしました。「送る」タブから送れます。" : "{$n}社を「送らない」にしました。";
     }
     if ( 'collect_now' === $action || 'find_mail_now' === $action ) {
+        if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
+            return 'サーバーの設定で、この画面から裏で動かせませんでした。毎朝の自動の候補集めをお待ちください。';
+        }
         $hook = 'collect_now' === $action ? 'zaito_sales_collect_event' : 'zaito_sales_findmail_event';
         if ( ! wp_next_scheduled( $hook ) ) {
             wp_schedule_single_event( time(), $hook );
@@ -586,8 +589,8 @@ function zaito_sales_dash_template( $base ) {
     echo '<p class="zsd-muted">差し込み：<code>{会社名}</code> 相手の会社名　<code>{求人名}</code> 見つけた求人の名前　<code>{求人名（短く）}</code> 件名用に短くした求人の名前　<code>{名前}</code> 差出人の名前　<code>{紹介中の一文}</code> zaitoで紹介中の会社にだけ入る一文（改行つき）　<code>{掲載のしかた}</code> 紹介中なら「zaitoで直接」、それ以外は「zaitoに」</p>';
     echo '<form method="post">';
     wp_nonce_field( 'zaito_sales_dash' );
-    echo '<p><label><b>件名</b><br><input type="text" name="tpl_subject" value="' . esc_attr( zaito_lm_template( 'subject' ) ) . '" class="large-text"></label></p>';
-    echo '<p><label><b>本文</b><br><textarea name="tpl_body" rows="34" class="large-text" style="font-size:13px;line-height:1.7">' . esc_textarea( zaito_lm_template( 'body' ) ) . '</textarea></label></p>';
+    echo '<p><label><b>件名</b><br><input type="text" name="tpl_subject" value="' . esc_attr( zaito_lm_template( 'subject' ) ) . '" class="large-text" style="width:100%;max-width:900px"></label></p>';
+    echo '<p><label><b>本文</b><br><textarea name="tpl_body" rows="34" class="large-text" style="width:100%;max-width:900px;font-size:13px;line-height:1.7">' . esc_textarea( zaito_lm_template( 'body' ) ) . '</textarea></label></p>';
     echo '<p><button class="button button-primary" name="zsd_action" value="save_tpl">文面を保存</button> ';
     echo '<button class="button" name="zsd_action" value="reset_tpl" onclick="return confirm(\'最初の文面に戻します。よろしいですか？\')">最初の文面に戻す</button></p></form>';
 
