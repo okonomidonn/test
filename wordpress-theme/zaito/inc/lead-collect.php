@@ -428,6 +428,79 @@ function zaito_lc_collect_infra() {
     return array( 'seen' => count( $ids ), 'added' => $added, 'known' => $known );
 }
 
+/* ---------- ゼロワンインターン（2026-12-14 運営者「Infra 以外からも」） ---------- */
+
+/**
+ * ゼロワンインターンの「フルリモート/完全在宅勤務」の長期インターン一覧（学生向け）から、会社を集めて営業先リストに足す。
+ * robots.txt で禁止されていないページだけを読む。会社のサイトのURLは載っていないので、連絡先は空のまま足す
+ * （営業ダッシュボードで「連絡先なし」と出る。会社のサイトと窓口は、送る前に調べて営業先リストに入れる）。
+ */
+function zaito_lc_collect_01intern() {
+    $seen = get_option( 'zaito_lc_01intern_seen', array() );
+    $seen = is_array( $seen ) ? $seen : array();
+    $ids  = array();
+    for ( $p = 1; $p <= 12; $p++ ) {
+        $page = zaito_lc_fetch( 'https://01intern.com/job/list.html?areas=999999999' . ( $p > 1 ? '&page=' . $p : '' ) );
+        if ( ! preg_match_all( '#/job/(\d+)\.html#', $page, $m ) ) {
+            break;
+        }
+        $before = count( $ids );
+        foreach ( $m[1] as $id ) {
+            $ids[ $id ] = true;
+        }
+        if ( count( $ids ) === $before ) {
+            break; // 新しい募集が出てこなくなったら終わり
+        }
+    }
+    $added = 0;
+    $known = 0;
+    $done  = 0;
+    foreach ( array_keys( $ids ) as $id ) {
+        if ( isset( $seen[ $id ] ) ) {
+            $known++;
+            continue;
+        }
+        if ( $done >= ZAITO_LC_MAX_COMPANIES ) {
+            break;
+        }
+        $done++;
+        $url  = 'https://01intern.com/job/' . $id . '.html';
+        $page = zaito_lc_fetch( $url );
+        $seen[ $id ] = current_time( 'Y-m-d' );
+        if ( '' === $page || preg_match( '/募集(は)?終了|掲載(は)?終了/u', $page ) ) {
+            continue;
+        }
+        if ( ! preg_match( '#href="/corporation/\d+"[^>]*>\s*([^<]+)#u', $page, $c ) ) {
+            continue;
+        }
+        $company = trim( html_entity_decode( $c[1], ENT_QUOTES ) );
+        $text    = wp_strip_all_tags( preg_replace( '#<(script|style)[\s\S]*?</\1>#i', '', str_replace( '<', "\n<", $page ) ) );
+        $job     = preg_match( '/\n\s*職種\s*\n\s*([^\n]+)/u', $text, $j ) ? trim( $j[1] ) : '';
+        if ( '' === $company ) {
+            continue;
+        }
+        $row = array(
+            'company'    => $company,
+            'source'     => 'ゼロワンインターン',
+            'source_url' => $url,
+            'job_title'  => '' !== $job ? $job . 'の長期インターン' : '',
+            'size'       => '',
+            'note'       => 'ゼロワンインターンの「フルリモート/完全在宅」の長期インターンから自動で追加（会社のサイトと窓口は未確認）',
+        );
+        if ( zaito_lc_is_listed( $company ) ) {
+            $row['note'] .= '・zaitoのまとめ求人に掲載中';
+        }
+        list( $lid, $created ) = zaito_lead_upsert( $row );
+        if ( $created ) {
+            $added++;
+        } elseif ( $lid ) {
+            $known++;
+        }
+    }
+    update_option( 'zaito_lc_01intern_seen', $seen, false );
+    return array( 'seen' => count( $ids ), 'added' => $added, 'known' => $known );
+}
+
 /** zaito のまとめ求人に、今載っている会社か。 */
 function zaito_lc_is_listed( $company ) {
     static $listed = null;
@@ -453,6 +526,8 @@ function zaito_lead_collect_run() {
     $msg = 'leads: HERP 見た会社 ' . $h['seen'] . '・新しい候補 ' . $h['added'] . '・既知 ' . $h['known'];
     $i   = zaito_lc_collect_infra();
     $msg .= '／Infra 見た募集 ' . $i['seen'] . '・新しい候補 ' . $i['added'] . '・既知 ' . $i['known'];
+    $z   = zaito_lc_collect_01intern();
+    $msg .= '／ゼロワン 見た募集 ' . $z['seen'] . '・新しい候補 ' . $z['added'] . '・既知 ' . $z['known'];
     $f   = zaito_lc_fill_mail( 30 );
     $msg .= '・メールを探した ' . $f['looked'] . '社（見つかった ' . $f['hit'] . '社）';
     update_option( 'zaito_lc_last', array( 'at' => current_time( 'Y-m-d H:i' ), 'msg' => $msg ), false );

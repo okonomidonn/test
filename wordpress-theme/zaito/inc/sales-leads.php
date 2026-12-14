@@ -389,7 +389,7 @@ function zaito_lead_render_page() {
       <?php endif; ?>
       <?php if ( function_exists( 'zaito_lm_render_box' ) ) { zaito_lm_render_box(); } ?>
       <?php $zl_last = get_option( 'zaito_lc_last' ); ?>
-      <p class="description">候補は毎朝、求人サイト（HERP のフルリモート求人と、Infra の在宅可の長期インターン）から自動で集めています。<?php echo is_array( $zl_last ) ? esc_html( '前回：' . $zl_last['at'] . '（' . $zl_last['msg'] . '）' ) : 'まだ一度も動いていません。'; ?></p>
+      <p class="description">候補は毎朝、求人サイト（HERP のフルリモート求人と、Infra・ゼロワンインターンの在宅可の長期インターン）から自動で集めています。<?php echo is_array( $zl_last ) ? esc_html( '前回：' . $zl_last['at'] . '（' . $zl_last['msg'] . '）' ) : 'まだ一度も動いていません。'; ?></p>
 
       <p style="display:flex;flex-wrap:wrap;gap:6px;margin:16px 0">
         <?php foreach ( $statuses as $key => $st ) : ?>
