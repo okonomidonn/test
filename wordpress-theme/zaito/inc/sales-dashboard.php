@@ -52,17 +52,20 @@ function zaito_sales_log_add( array $a ) {
         $date = current_time( 'mysql' );
     }
     $subject = (string) ( $a['subject'] ?? '' );
-    $dup     = get_posts( array(
+    // 同じ会社に同じ件名で送った記録は1件にする。取り込み直しで日付が分かったときは、日付だけ直す。
+    $dup = get_posts( array(
         'post_type'        => 'zaito_sales_log',
         'post_status'      => 'any',
         'posts_per_page'   => 1,
         'fields'           => 'ids',
         'suppress_filters' => true,
         'title'            => $company,
-        'date_query'       => array( array( 'year' => (int) substr( $date, 0, 4 ), 'month' => (int) substr( $date, 5, 2 ), 'day' => (int) substr( $date, 8, 2 ) ) ),
         'meta_query'       => array( array( 'key' => '_sl_subject', 'value' => $subject ) ),
     ) );
     if ( $dup ) {
+        if ( ! empty( $a['date'] ) && get_post_field( 'post_date', $dup[0] ) !== $date ) {
+            wp_update_post( array( 'ID' => (int) $dup[0], 'post_date' => $date, 'post_date_gmt' => get_gmt_from_date( $date ) ) );
+        }
         return (int) $dup[0];
     }
     $lead = (int) ( $a['lead_id'] ?? 0 );
@@ -253,7 +256,7 @@ function zaito_sales_dash_logs( $base ) {
     $logs  = zaito_sales_logs( 50, $paged, $q );
     echo '<form method="get" style="margin:0 0 12px"><input type="hidden" name="page" value="zaito-sales"><input type="hidden" name="tab" value="logs">';
     echo '<input type="search" name="q" value="' . esc_attr( $q ) . '" placeholder="会社名・本文で探す"> <button class="button">探す</button></form>';
-    echo '<p class="zsd-muted">全 ' . (int) $logs->found_posts . ' 件。本文は「本文を見る」で開きます。12/14 より前の分は、リポジトリに送信ファイルが残っているものだけ本文があります（それ以外は営業先リストの「送った日」とメモで確かめられます）。</p>';
+    echo '<p class="zsd-muted">全 ' . (int) $logs->found_posts . ' 件。1行が1回の送信です。会社名の下の色の印は、その会社のいまの状況（営業先リストと同じ）です。本文は「本文を見る」で開きます。12/14 より前の分は、リポジトリに送信ファイルが残っているものだけ本文があります（それ以外は営業先リストの「送った日」とメモで確かめられます）。</p>';
     echo '<table class="widefat striped zsd-t"><thead><tr><th style="width:90px">日時</th><th style="width:20%">会社</th><th style="width:110px">手段</th><th>件名と本文</th></tr></thead><tbody>';
     if ( ! $logs->posts ) {
         echo '<tr><td colspan="4">記録がありません。</td></tr>';
@@ -272,7 +275,10 @@ function zaito_sales_dash_logs( $base ) {
         echo '<td>' . esc_html( (string) get_post_meta( $p->ID, '_sl_channel', true ) ) . '</td>';
         echo '<td><b>' . esc_html( (string) get_post_meta( $p->ID, '_sl_subject', true ) ) . '</b>';
         if ( '' !== trim( $p->post_content ) ) {
-            echo '<details><summary>本文を見る</summary><div class="zsd-body">' . esc_html( $p->post_content ) . '</div></details>';
+            // 送るときに「〇〇」を名前に変えて送っている。記録の本文に〇〇が残っていれば、差出人の名前（営業先リストで設定）で表示する。
+            $sender = trim( (string) get_option( 'zaito_lm_sender', '' ) );
+            $body   = '' !== $sender ? str_replace( '〇〇', $sender, $p->post_content ) : $p->post_content;
+            echo '<details><summary>本文を見る</summary><div class="zsd-body">' . esc_html( $body ) . '</div></details>';
         } else {
             echo '<br><span class="zsd-muted">本文の記録なし</span>';
         }

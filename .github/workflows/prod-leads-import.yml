@@ -61,8 +61,9 @@ jobs:
                       continue
                   out.append({'kind': 'mail', 'company': m.get('company') or re.sub(r'^\d{4}-\d{2}-\d{2}_|\.json$', '', os.path.basename(f)), 'to': m.get('to', ''), 'subject': m.get('subject', ''), 'body': m.get('body', ''), 'date': d.group(1) if d else ''})
           for f in sorted(glob.glob('sales/forms/*.json')):
+              d = re.match(r'(\d{4}-\d{2}-\d{2})', os.path.basename(f))
               for m in json.load(open(f, encoding='utf-8')):
-                  out.append({'kind': 'form', 'company': m.get('company', ''), 'to': m.get('url', ''), 'subject': m.get('subject', ''), 'body': m.get('body', ''), 'lead_id': m.get('id', 0)})
+                  out.append({'kind': 'form', 'company': m.get('company', ''), 'to': m.get('url', ''), 'subject': m.get('subject', ''), 'body': m.get('body', ''), 'lead_id': m.get('id', 0), 'date': d.group(1) if d else ''})
           json.dump(out, open('/tmp/logs.json', 'w', encoding='utf-8'), ensure_ascii=False)
           PY
             base64 -w0 /tmp/logs.json > /tmp/leads.b64
@@ -93,7 +94,7 @@ jobs:
                       if ( ! $lid || 'zaito_lead' !== get_post_type( $lid ) ) { $lid = (int) zaito_lead_find( zaito_lead_domain( (string) ( $r['to'] ?? '' ) ), (string) ( $r['company'] ?? '' ) ); }
                       $st = $lid ? zaito_lead_get( $lid, 'status' ) : '';
                       if ( ! in_array( $st, array( 'sent', 'followed', 'replied', 'won', 'lost' ), true ) ) { $n['form_not_sent']++; continue; }
-                      zaito_sales_log_add( array( 'company' => (string) $r['company'], 'to' => (string) $r['to'], 'subject' => (string) $r['subject'], 'body' => $body, 'channel' => 'フォーム（PCのChrome）', 'lead_id' => $lid, 'date' => (string) zaito_lead_get( $lid, 'sent_at' ) ) );
+                      zaito_sales_log_add( array( 'company' => (string) $r['company'], 'to' => (string) $r['to'], 'subject' => (string) $r['subject'], 'body' => $body, 'channel' => 'フォーム（PCのChrome）', 'lead_id' => $lid, 'date' => (string) ( zaito_lead_get( $lid, 'sent_at' ) ?: ( $r['date'] ?? '' ) ) ) ); // 送った日（なければ送信ファイルの日付）
                       $n['form']++;
                   } else {
                       zaito_sales_log_add( array( 'company' => (string) $r['company'], 'to' => (string) $r['to'], 'subject' => (string) $r['subject'], 'body' => $body, 'channel' => 'メール（info@）', 'date' => (string) ( $r['date'] ?? '' ) ) );
