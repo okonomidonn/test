@@ -1,0 +1,68 @@
+name: Staging admin render (試験環境の管理画面のHTMLを作って残す)
+
+# 管理画面は XServer のセキュリティ設定で海外からは開けないので、試験環境のサーバーの中で、管理者として画面のHTMLを作って成果物に残す。
+# 試験環境だけ。読むだけで、データは変えない。
+on:
+  workflow_dispatch:
+    inputs:
+      page:
+        description: "管理画面のページ（例 zaito-sales）"
+        required: true
+      tab:
+        description: "タブ（例 overview）"
+        required: false
+        default: ""
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/staging-admin-render.yml"
+
+jobs:
+  render:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      S: zaito-work.com/public_html/staging.zaito-work.com
+      ZPAGE: ${{ inputs.page }}
+      ZTAB: ${{ inputs.tab }}
+    steps:
+      - name: Check the input
+        run: |
+          echo "$ZPAGE$ZTAB" | grep -Eq '^[a-z0-9_-]+$' || { echo "入力が正しくない"; exit 1; }
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+      - name: Render
+        run: |
+          mkdir -p out
+          cat > /tmp/r.php <<PHP
+          <?php
+          if ( ! ( defined( 'ZAITO_STAGING' ) && ZAITO_STAGING ) ) { echo 'NOT-STAGING'; exit; }
+          \$u = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) );
+          wp_set_current_user( (int) \$u[0] );
+          \$_GET['page'] = '$ZPAGE';
+          if ( '$ZTAB' ) { \$_GET['tab'] = '$ZTAB'; }
+          set_current_screen( 'toplevel_page_$ZPAGE' );
+          do_action( 'admin_menu' );
+          \$hook = get_plugin_page_hook( '$ZPAGE', '' );
+          ob_start();
+          do_action( \$hook );
+          echo ob_get_clean();
+          PHP
+          sed -i 's/^          //' /tmp/r.php
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=$S eval-file -" < /tmp/r.php > out/page.html
+          head -c 200 out/page.html | grep -q NOT-STAGING && { echo "試験環境ではないので中止"; exit 1; }
+          wc -c out/page.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staging-admin-render
+          path: out
+          retention-days: 1
