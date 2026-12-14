@@ -44,6 +44,14 @@ jobs:
                   $st = zaito_direct_app_status( $a->ID );
                   $vs = zaito_video_status( $a->ID );
                   echo '  応募' . $a->ID . '　' . get_the_date( 'n/j H:i', $a ) . '　' . $labels[ $st ] . '　' . $vlab[ $vs ] . ( 'pending' === $vs ? '（' . zaito_video_answered_count( $a->ID ) . '/' . count( zaito_video_questions( $a->ID ) ) . '問）' : '' ) . '　企業の最初の返信：' . ( get_post_meta( $a->ID, 'first_reply_at', true ) ? 'あり' : 'まだ' ) . "\n";
+                  // 12/14 運営者「12/13 面接のあと、やりとりがない」。メッセージの中身は出さず、日時・送った側・文字数・未読の印だけ出す（ログは公開）。
+                  $who = array( 'company' => '企業', 'student' => '学生', 'admin' => '運営', 'system' => '自動' );
+                  echo '    状態を変えた日時：' . ( get_post_meta( $a->ID, 'status_at', true ) ?: '-' ) . '　最後のメッセージ：' . ( get_post_meta( $a->ID, 'last_message_at', true ) ?: '-' ) . '（' . ( $who[ (string) get_post_meta( $a->ID, 'last_sender', true ) ] ?? '-' ) . '）'
+                      . '　学生の未読：' . ( get_post_meta( $a->ID, 'unread_student', true ) ? 'あり' : 'なし' ) . '　企業の未読：' . ( get_post_meta( $a->ID, 'unread_company', true ) ? 'あり' : 'なし' ) . "\n";
+                  foreach ( zaito_direct_messages( $a->ID ) as $m ) {
+                      $r = (string) get_post_meta( $m->ID, 'sender_role', true );
+                      echo '      ' . get_the_date( 'n/j H:i', $m ) . '　' . ( $who[ $r ] ?? $r ) . '　' . mb_strlen( $m->post_content ) . "文字\n";
+                  }
               }
           }
           PHP
