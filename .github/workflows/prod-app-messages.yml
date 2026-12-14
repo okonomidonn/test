@@ -1,0 +1,58 @@
+name: Prod app messages (応募のやりとりを暗号化して読む・読むだけ)
+
+# 2026-12-14 運営者「メッセージ全文見せて」。本番を読むだけ。
+# リポジトリとログは公開なので、やりとりの本文は、呼び出す側が渡した公開鍵（RSA）で暗号化してからログに出す。
+# 秘密鍵を持つ側（呼び出したセッション）だけが読める。平文はログにもファイルにも残さない。
+on:
+  workflow_dispatch:
+    inputs:
+      app_id:
+        description: "応募の番号"
+        required: true
+      pubkey:
+        description: "暗号化に使う RSA 公開鍵（PEM を base64 にしたもの）"
+        required: true
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Read and encrypt
+        env:
+          APP_ID: ${{ inputs.app_id }}
+          PUBKEY: ${{ inputs.pubkey }}
+        run: |
+          set -e
+          umask 077
+          case "$APP_ID" in ''|*[!0-9]*) echo "応募の番号は数字で"; exit 1;; esac
+          echo "$PUBKEY" | base64 -d > /tmp/pub.pem
+          openssl pkey -pubin -in /tmp/pub.pem -noout
+          sed "s/__APP_ID__/$APP_ID/" > /tmp/read.php <<'PHP'
+          <?php
+          $id  = (int) '__APP_ID__';
+          $who = array( 'company' => '企業', 'student' => '学生', 'admin' => '運営', 'system' => '自動' );
+          $job = get_post( (int) get_post_meta( $id, 'job_id', true ) );
+          echo '応募' . $id . '（' . ( $job ? $job->post_title : '' ) . '）状態：' . get_post_meta( $id, 'status', true ) . "\n\n";
+          foreach ( zaito_direct_messages( $id ) as $m ) {
+              $r = (string) get_post_meta( $m->ID, 'sender_role', true );
+              echo '■ ' . get_the_date( 'n/j H:i', $m ) . '　' . ( $who[ $r ] ?? $r ) . "\n" . $m->post_content . "\n\n";
+          }
+          PHP
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=zaito-work.com/public_html eval-file -" < /tmp/read.php > /tmp/plain.txt
+          openssl rand -out /tmp/k.bin 32
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/plain.txt -out /tmp/data.enc -pass file:/tmp/k.bin
+          openssl pkeyutl -encrypt -pubin -inkey /tmp/pub.pem -pkeyopt rsa_padding_mode:oaep -in /tmp/k.bin -out /tmp/k.enc
+          shred -u /tmp/plain.txt /tmp/k.bin
+          echo "KEY $(base64 -w0 /tmp/k.enc)"
+          echo "DATA $(base64 -w0 /tmp/data.enc)"
