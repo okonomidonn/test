@@ -332,9 +332,9 @@ function zaito_sales_dash_apps( $base ) {
         echo '<td><b>' . esc_html( (string) get_post_meta( $a->ID, 'applicant_name', true ) ) . '</b></td>';
         echo '<td>' . esc_html( $job ? $job->post_title : '（削除された求人）' ) . '<br><span class="zsd-muted">' . esc_html( zaito_company_name( (int) get_post_meta( $a->ID, 'company_id', true ) ) ) . '</span></td>';
         echo '<td>' . esc_html( $app_st[ zaito_direct_app_status( $a->ID ) ] ?? '' ) . '</td>';
-        echo '<td>' . ( $last ? esc_html( wp_date( 'n/j H:i', strtotime( $last ) ) . '（' . ( $who[ (string) get_post_meta( $a->ID, 'last_sender', true ) ] ?? '' ) . '）' ) : '<span class="zsd-muted">まだなし</span>' ) . '</td>';
+        echo '<td>' . ( $last ? esc_html( mysql2date( 'n/j H:i', $last ) . '（' . ( $who[ (string) get_post_meta( $a->ID, 'last_sender', true ) ] ?? '' ) . '）' ) : '<span class="zsd-muted">まだなし</span>' ) . '</td>';
         echo '<td>' . ( $us ? '<span class="zsd-dot"></span>学生が未読<br>' : '' ) . ( $uc ? '<span class="zsd-dot"></span>企業が未読' : '' ) . ( ! $us && ! $uc ? '<span class="zsd-muted">なし</span>' : '' ) . '</td>';
-        echo '<td><a class="button button-small" href="' . esc_url( zaito_direct_chat_url( $a->ID ) ) . '" target="_blank" rel="noopener">やりとりを開く</a></td></tr>';
+        echo '<td><a class="button button-small" style="white-space:nowrap" href="' . esc_url( zaito_direct_chat_url( $a->ID ) ) . '" target="_blank" rel="noopener">やりとりを開く</a></td></tr>';
     }
     echo '</tbody></table>';
 }
