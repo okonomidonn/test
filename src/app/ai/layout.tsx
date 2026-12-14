@@ -12,8 +12,8 @@ const jp = Noto_Sans_JP({ variable: "--font-ai-jp", weight: ["400", "500", "700"
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.aisusumeru.com"),
-  title: "AIススメル | 求人サイトのAI検索対策",
-  description: "求人サイト・人材サービス専門のAI検索対策。ChatGPT・Geminiでの紹介状況を調べ、選ばれる理由づくりまでご支援します。",
+  title: "AIススメル | ChatGPT・Geminiで選ばれるためのAI検索対策",
+  description: "求人サイト・人材サービスと旅館・ホテル専門のAI検索対策。ChatGPT・Geminiでの紹介状況を調べ、選ばれる理由づくりまでご支援します。",
   openGraph: {
     siteName: "AIススメル",
     locale: "ja_JP",
@@ -88,18 +88,24 @@ export default async function AiLayout({ children }: LayoutProps<"/ai">) {
           </div>
           <nav aria-label="サービス" className="space-y-2 text-sm">
             <p className="font-semibold text-white">サービス</p>
-            <Link href="/ai/sample" className="block text-slate-400 hover:text-white">
-              レポートの見本
-            </Link>
-            <Link href="/ai/pricing" className="block text-slate-400 hover:text-white">
-              料金
+            <Link href="/ai/jobs" className="block text-slate-400 hover:text-white">
+              求人サイトのAI検索対策
             </Link>
             <Link href="/ai/hotel" className="block text-slate-400 hover:text-white">
               旅館・ホテルのAI検索対策
             </Link>
+            <Link href="/ai/pricing" className="block text-slate-400 hover:text-white">
+              料金（求人サイト向け）
+            </Link>
+            <Link href="/ai/sample" className="block text-slate-400 hover:text-white">
+              レポートの見本
+            </Link>
           </nav>
           <nav aria-label="運営" className="space-y-2 text-sm">
             <p className="font-semibold text-white">運営</p>
+            <Link href="/ai/about" className="block text-slate-400 hover:text-white">
+              運営者について
+            </Link>
             <Link href="/ai#apply" className="block text-slate-400 hover:text-white">
               お申し込み
             </Link>

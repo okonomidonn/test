@@ -30,7 +30,7 @@ export default async function ApplyPage({ searchParams }: PageProps<"/ai/apply">
   // トライアルは提供を終了したため、以前のリンク（?plan=trial）は基本プランのご相談として受け付ける
   const plan = resolved === "book" ? "check" : resolved === "trial" ? "basic" : resolved;
   // 無料診断はトップページ下のフォームで受け付ける（ログイン中の店舗からの申し込みだけ、このページを使う）
-  if (plan === "check" && typeof sp.store !== "string") redirect("/ai#apply");
+  if (plan === "check" && typeof sp.store !== "string") redirect("/ai/jobs#apply");
   const kind = LEAD_PLANS[plan].kind;
   const monthly = plan === "basic" || plan === "production";
   const copy = monthly ? {

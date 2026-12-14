@@ -4,10 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { btn } from "@/components/ai/ds";
 
-// ログインしていない人向けのメニュー。旅館・ホテル向けページ（/ai/hotel）では、ホテル向けの項目と申し込み先に切り替える
-const JOBS = {
-  items: [["/ai#why", "求職者のAI利用"], ["/ai#case", "実例"], ["/ai#features", "診断の内容"], ["/ai/pricing", "料金"], ["/ai#faq", "よくある質問"]],
+// ログインしていない人向けのメニュー。トップ（/ai）と運営者ページは会社全体の項目、
+// 旅館・ホテル向けページ（/ai/hotel）はホテル向け、それ以外は求人サイト向けの項目と申し込み先にする
+const CORP = {
+  items: [["/ai/jobs", "求人サイト向け"], ["/ai/hotel", "旅館・ホテル向け"], ["/ai#how", "進め方"], ["/ai#case", "実績"], ["/ai/about", "運営者"]],
   apply: "/ai#apply",
+  consult: null,
+};
+const JOBS = {
+  items: [["/ai/jobs#why", "求職者のAI利用"], ["/ai/jobs#case", "実例"], ["/ai/jobs#features", "診断の内容"], ["/ai/pricing", "料金"], ["/ai/jobs#faq", "よくある質問"]],
+  apply: "/ai/jobs#apply",
   consult: "/ai/apply?plan=production",
 };
 const HOTEL = {
@@ -18,7 +24,10 @@ const HOTEL = {
 
 export function PublicNav() {
   const pathname = usePathname();
-  const site = pathname === "/ai/hotel" || pathname.startsWith("/ai/hotel/") ? HOTEL : JOBS;
+  const site =
+    pathname === "/ai" || pathname === "/ai/about" ? CORP
+    : pathname === "/ai/hotel" || pathname.startsWith("/ai/hotel/") ? HOTEL
+    : JOBS;
   const nav = "rounded-md px-1.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 sm:px-2.5";
 
   return (
