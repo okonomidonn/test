@@ -62,7 +62,9 @@ jobs:
           update_post_meta( $app, 'unread_student', 1 );
           delete_post_meta( $app, 'unread_company' );
           $job = get_post( (int) get_post_meta( $app, 'job_id', true ) );
-          zaito_direct_mail_student( $app, '【zaito】応募した求人について、運営からのお知らせです', '運営からのお知らせ', '「' . ( $job ? $job->post_title : '' ) . '」のやりとりに、zaito運営からメッセージを送りました：' . "\n" . mb_strimwidth( preg_replace( '/\s+/u', ' ', $text ), 0, 120, '…' ), 'メッセージを見る' );
+          // 件名は、ふだんの通知と同じ形で「応募先からメッセージが届いています」（12/14 運営者）
+          $co = zaito_company_name( (int) get_post_meta( $app, 'company_id', true ) );
+          zaito_direct_mail_student( $app, '【zaito】応募先（' . $co . '）からメッセージが届いています', 'メッセージが届いています', '「' . ( $job ? $job->post_title : '' ) . '」の応募先から、メッセージが届いています。まだ確認していなければ、下のボタンから開いてください。', 'メッセージを見る' );
           echo "送った：やりとり " . count( zaito_direct_messages( $app ) ) . "件になった\n";
           PHP
           } | sed 's/^          //' > /tmp/m.php
