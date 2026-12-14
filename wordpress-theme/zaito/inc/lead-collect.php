@@ -204,10 +204,10 @@ function zaito_lc_fill_mail( $limit = 30 ) {
             continue;
         }
         $site = zaito_lead_get( $id, 'site_url' );
-        update_post_meta( $id, '_zl_mail_checked', current_time( 'Y-m-d' ) );
         if ( '' === $site ) {
-            continue;
+            continue; // サイトが分かったら探す（あとで検索で見つかることがあるので、印は付けない）
         }
+        update_post_meta( $id, '_zl_mail_checked', current_time( 'Y-m-d' ) );
         $looked++;
         $mail = zaito_lc_find_mail( $site );
         if ( '' === $mail ) {
