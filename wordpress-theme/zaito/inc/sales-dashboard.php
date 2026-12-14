@@ -11,7 +11,7 @@
  * - 文面：いま自動送信で使っている営業メールの件名と本文
  *
  * 送った記録は、送る仕組みが送るたびに残す（zaito_sales_log_add）。
- * - 自動送信（inc/sales-mail-auto.php の zaito_lm_run）
+ * - 自動送信（inc/sales-mail-auto.php の zaito_lm_tick と追いかけのメール）
  * - info@ からの送信（.github/workflows/send-sales-mail.yml）
  * - PCの Chrome でフォームから送った分（prod-leads-import.yml の set_status / import_logs）
  * 12/14 より前に送った分は、リポジトリに残っている送信ファイル（sales/mail, sales/forms）から取り込んだものだけ本文がある。
@@ -402,11 +402,14 @@ function zaito_sales_dash_handle_post() {
         $body = isset( $_POST['tpl_body'] ) ? sanitize_textarea_field( wp_unslash( $_POST['tpl_body'] ) ) : '';
         update_option( 'zaito_lm_tpl_subject', $subj === zaito_lm_default_template( 'subject' ) ? '' : $subj, false );
         update_option( 'zaito_lm_tpl_body', str_replace( "\r\n", "\n", $body ) === zaito_lm_default_template( 'body' ) ? '' : str_replace( "\r\n", "\n", $body ), false );
+        $fol = isset( $_POST['tpl_followup'] ) ? str_replace( "\r\n", "\n", sanitize_textarea_field( wp_unslash( $_POST['tpl_followup'] ) ) ) : '';
+        update_option( 'zaito_lm_tpl_followup', $fol === zaito_lm_default_template( 'followup' ) ? '' : $fol, false );
         return '文面を保存しました。次に送るメールから、この文面になります。';
     }
     if ( 'reset_tpl' === $action ) {
         delete_option( 'zaito_lm_tpl_subject' );
         delete_option( 'zaito_lm_tpl_body' );
+        delete_option( 'zaito_lm_tpl_followup' );
         return '文面を最初のものに戻しました。';
     }
     if ( 'send_mail' === $action ) {
@@ -499,7 +502,7 @@ function zaito_sales_dash_send( $base ) {
     }
 
     echo '<h2>メールで送る（' . count( $mail ) . '社）</h2>';
-    echo '<p class="zsd-muted">「送信OK」で、メールアドレスが分かっている会社です。チェックして「いま送る」を押すと、info@zaito-work.com から、下の件名と本文で送ります（1回に' . (int) ZAITO_LM_DAILY . '社まで）。送らずに置いておけば、平日10時の自動送信でも送られます。</p>';
+    echo '<p class="zsd-muted">「送信OK」で、メールアドレスが分かっている会社です。チェックして「いま送る」を押すと、info@zaito-work.com から、下の件名と本文で送ります（1回に' . (int) ZAITO_LM_DAILY . '社まで）。送らずに置いておけば、平日10〜18時の自動送信でも順に送られます。</p>';
     if ( $mail ) {
         echo '<form method="post" onsubmit="return confirm(\'チェックした会社に、いまメールを送ります。よろしいですか？\');">';
         wp_nonce_field( 'zaito_sales_dash' );
@@ -590,6 +593,7 @@ function zaito_sales_dash_template( $base ) {
     echo '<form method="post">';
     wp_nonce_field( 'zaito_sales_dash' );
     echo '<p><label><b>件名</b><br><input type="text" name="tpl_subject" value="' . esc_attr( zaito_lm_template( 'subject' ) ) . '" class="large-text" style="width:100%;max-width:900px"></label></p>';
+    echo '<p><label><b>追いかけのメール（送って7日たっても返事がない会社に1回だけ。件名は「Re: 」＋上の件名）</b><br><textarea name="tpl_followup" rows="16" class="large-text" style="width:100%;max-width:900px;font-size:13px;line-height:1.7">' . esc_textarea( zaito_lm_template( 'followup' ) ) . '</textarea></label></p>';
     echo '<p><label><b>本文</b><br><textarea name="tpl_body" rows="34" class="large-text" style="width:100%;max-width:900px;font-size:13px;line-height:1.7">' . esc_textarea( zaito_lm_template( 'body' ) ) . '</textarea></label></p>';
     echo '<p><button class="button button-primary" name="zsd_action" value="save_tpl">文面を保存</button> ';
     echo '<button class="button" name="zsd_action" value="reset_tpl" onclick="return confirm(\'最初の文面に戻します。よろしいですか？\')">最初の文面に戻す</button></p></form>';

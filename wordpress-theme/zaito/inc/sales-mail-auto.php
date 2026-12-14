@@ -3,8 +3,13 @@
  * 掲載営業のメールを、サーバーが毎日少しずつ自動で送る（2026-12-12 運営者「掲載営業を自動化したい」）。
  *
  * - 送るのは、営業先リストで「送信OK」になっていて、メールアドレスが分かっている会社だけ（連絡先がメール、または会社のサイトで見つけたアドレス）。
- *   「送信OK」にするのは運営者（管理画面「求人 > 営業先リスト」のボタン）。自動で送信OKにはしない。
- * - 平日10時の Cron（cron/sales-mail.php）から zaito_lm_run() を呼ぶ。1日に送るのは ZAITO_LM_DAILY 社まで。土日は送らない。
+ * - 2026-12-14 運営者「基本的に自動で収集して連絡できる仕組みを」「1日100社ぐらい」「送ってよい」：
+ *   条件に合う候補は自動で「送信OK」にする（zaito_lm_auto_approve。営業ダッシュボードで止められる）。
+ *   1日に送る数は、始めた日から 1週目20社・2週目40社・3週目70社・4週目から100社（zaito_lm_daily_cap）。
+ *   平日の10時〜18時に、1時間ごとに少しずつ送る（WP-Cron の zaito_lm_tick。サーバーの Cron がなくても動く）。
+ *   送って7日たっても返事がない会社には、追いかけのメールを1回だけ送る（zaito_lm_followup_queue）。
+ *   送れなかったメールが多い日は、その日はそこで止める。
+ * - cron/sales-mail.php（サーバーの Cron）から zaito_lm_run() を呼んでもよい（同じ上限を守る）。
  * - 差出人は info@zaito-work.com。控えとして info@ にも BCC で送る。返信は info@ に届き、毎朝のメール確認で拾う。
  * - 本文の「〇〇」は、管理画面で入れた運営者の名前に置き換える（リポジトリに名前を残さないため）。名前が空なら送らない。
  * - 文面は sales/営業文_2026-12_v5_成果報酬3万円.md の B'（sales/leads/make_send_files.py と同じ）。12/12 から金額は1名5万円（運営者の判断）。
@@ -42,6 +47,15 @@ function zaito_lm_subject( $id ) {
  * 使える差し込み：{会社名} {求人名} {求人名（短く）} {名前} {紹介中の一文} {掲載のしかた}
  */
 function zaito_lm_default_template( $part ) {
+    if ( 'followup' === $part ) {
+        return "{会社名}\n採用ご担当者様\n\n"
+            . "先日、大学生向けの在宅求人サイト「zaito」の掲載についてご連絡いたしました、{名前}です。\n"
+            . "お忙しいところ恐れ入ります。改めてのご案内となりますが、御社の「{求人名}」の募集を、{掲載のしかた}掲載していただけないでしょうか。\n\n"
+            . "掲載は無料で、費用は、採用された方が実際に勤務を開始された時点での成果報酬（1名あたり5万円）のみです。現在、先着10社様に限り、最初に採用された1名分の費用はいただいておりません。\n\n"
+            . "ご興味をお持ちいただけましたら、本メールにご返信ください。原稿の案をお送りいたします。\n"
+            . "今後のご案内が不要の場合も、その旨をご返信いただければ、以降はお送りいたしません。\n\n"
+            . "zaito 運営　{名前}\ninfo@zaito-work.com\nhttps://zaito-work.com/\n";
+    }
     if ( 'subject' === $part ) {
         return '「{求人名（短く）}」の募集について（大学生の在宅求人サイト zaito）';
     }
@@ -64,7 +78,8 @@ function zaito_lm_default_template( $part ) {
 
 /** いま使うひな形（編集されていればそれ、なければ最初の文面）。 */
 function zaito_lm_template( $part ) {
-    $saved = (string) get_option( 'subject' === $part ? 'zaito_lm_tpl_subject' : 'zaito_lm_tpl_body', '' );
+    $keys  = array( 'subject' => 'zaito_lm_tpl_subject', 'body' => 'zaito_lm_tpl_body', 'followup' => 'zaito_lm_tpl_followup' );
+    $saved = (string) get_option( $keys[ $part ] ?? 'zaito_lm_tpl_body', '' );
     return '' !== trim( $saved ) ? $saved : zaito_lm_default_template( $part );
 }
 
@@ -185,8 +200,118 @@ function zaito_lm_send_one( $id, $name, $channel ) {
     return true;
 }
 
-/** 毎日の Cron から呼ぶ。送った数などを1行で返す。 */
-function zaito_lm_run() {
+/** 1日に送る上限。自動送信を始めた日から、少しずつ増やす（届きにくくならないように）。 */
+function zaito_lm_daily_cap() {
+    $start = (string) get_option( 'zaito_lm_ramp_start', '' );
+    if ( '' === $start ) {
+        return 20;
+    }
+    $days = (int) floor( ( strtotime( current_time( 'Y-m-d' ) ) - strtotime( $start ) ) / DAY_IN_SECONDS );
+    $caps = array( 20, 40, 70, 100 );
+    return $caps[ max( 0, min( 3, intdiv( max( 0, $days ), 7 ) ) ) ];
+}
+
+/** 今日送った数・送れなかった数。 */
+function zaito_lm_today() {
+    $d = get_option( 'zaito_lm_day' );
+    if ( ! is_array( $d ) || ( $d['date'] ?? '' ) !== current_time( 'Y-m-d' ) ) {
+        $d = array( 'date' => current_time( 'Y-m-d' ), 'sent' => 0, 'fail' => 0, 'stopped' => 0 );
+    }
+    return $d;
+}
+
+/** 自動で送信OKにしない会社（同業・人材系）。 */
+function zaito_lm_is_competitor( $id ) {
+    $text = get_the_title( $id ) . ' ' . zaito_lead_get( $id, 'job_title' ) . ' ' . zaito_lead_get( $id, 'domain' );
+    return (bool) preg_match( '/人材紹介|人材派遣|求人広告|求人メディア|求人サイト|採用代行|ジョブボード/u', $text );
+}
+
+/**
+ * 条件に合う候補を、自動で「送信OK」にする。条件：連絡先（メールかフォーム）が分かっている・同業ではない・メモに「お断り」がない。
+ * メールで送れる会社は自動送信へ、フォームしかない会社は営業ダッシュボードの「送る > フォームで送る」に並ぶ。
+ */
+function zaito_lm_auto_approve() {
+    if ( ! get_option( 'zaito_lm_auto', 1 ) ) {
+        return 0;
+    }
+    $ids = get_posts( array(
+        'post_type'        => 'zaito_lead',
+        'post_status'      => 'any',
+        'posts_per_page'   => 300,
+        'fields'           => 'ids',
+        'orderby'          => 'date',
+        'order'            => 'ASC',
+        'suppress_filters' => true,
+        'meta_query'       => array( array( 'key' => '_zl_status', 'value' => 'candidate' ) ),
+    ) );
+    $n = 0;
+    foreach ( $ids as $id ) {
+        $has_form = (bool) preg_match( '#^https?://#', (string) zaito_lead_get( $id, 'contact' ) );
+        if ( ( '' === zaito_lm_address( $id ) && ! $has_form ) || zaito_lm_is_competitor( $id ) || preg_match( '/お断り|断り/u', (string) zaito_lead_get( $id, 'note' ) ) ) {
+            continue;
+        }
+        zaito_lead_set_status( $id, 'approved' );
+        update_post_meta( $id, '_zl_note', trim( zaito_lead_get( $id, 'note' ) . "\n" . current_time( 'Y-m-d' ) . ' 条件に合うので自動で送信OK' ) );
+        $n++;
+    }
+    return $n;
+}
+
+/** 追いかけのメールを送る会社：メールで送ってから7日たち、まだ「送った」のままの会社（古い順）。 */
+function zaito_lm_followup_queue( $limit ) {
+    $before = wp_date( 'Y-m-d', strtotime( '-7 days', current_time( 'timestamp' ) ) );
+    $ids    = get_posts( array(
+        'post_type'        => 'zaito_lead',
+        'post_status'      => 'any',
+        'posts_per_page'   => $limit,
+        'fields'           => 'ids',
+        'suppress_filters' => true,
+        'meta_key'         => '_zl_sent_at', // phpcs:ignore WordPress.DB.SlowDBQuery
+        'orderby'          => 'meta_value',
+        'order'            => 'ASC',
+        'meta_query'       => array(
+            array( 'key' => '_zl_status', 'value' => 'sent' ),
+            array( 'key' => '_zl_sent_at', 'value' => $before, 'compare' => '<=' ),
+            array( 'key' => '_zl_mail_tried', 'compare' => 'EXISTS' ),
+            array( 'key' => '_zl_followed_mail', 'compare' => 'NOT EXISTS' ),
+        ),
+    ) );
+    return array_values( array_filter( array_map( 'intval', $ids ), function ( $id ) {
+        return '' !== zaito_lm_address( $id );
+    } ) );
+}
+
+/** 追いかけのメールを1社に送る。 */
+function zaito_lm_send_followup( $id, $name ) {
+    $to = zaito_lm_address( $id );
+    if ( '' === $to ) {
+        return false;
+    }
+    update_post_meta( $id, '_zl_followed_mail', current_time( 'Y-m-d' ) );
+    $subj = 'Re: ' . zaito_lm_subject( $id );
+    $body = zaito_lm_fill( zaito_lm_template( 'followup' ), $id, $name );
+    $headers = array(
+        'From: zaito 大学生の在宅求人サイト <info@zaito-work.com>',
+        'Reply-To: info@zaito-work.com',
+        'Bcc: info@zaito-work.com',
+        'Content-Type: text/plain; charset=UTF-8',
+    );
+    if ( ! wp_mail( $to, $subj, $body, $headers ) ) {
+        return false;
+    }
+    zaito_lead_set_status( $id, 'followed' );
+    update_post_meta( $id, '_zl_note', trim( zaito_lead_get( $id, 'note' ) . "\n" . current_time( 'Y-m-d' ) . ' 追いかけのメールを送信' ) );
+    if ( function_exists( 'zaito_sales_log_add' ) ) {
+        zaito_sales_log_add( array( 'company' => get_the_title( $id ), 'to' => $to, 'subject' => $subj, 'body' => $body, 'channel' => 'メール（追いかけ）', 'lead_id' => $id ) );
+    }
+    return true;
+}
+
+/**
+ * 1回分の自動送信（1時間ごとの WP-Cron から）。平日10〜18時に、その日の上限を9回に分けて送る。
+ * $force は時間帯を見ない（サーバーの Cron から呼ぶとき）。
+ */
+function zaito_lm_tick( $force = false ) {
     $msg = function ( $m ) {
         update_option( 'zaito_lm_last', array( 'at' => wp_date( 'Y-m-d H:i' ), 'msg' => $m ), false );
         return 'sales mail: ' . $m;
@@ -194,8 +319,9 @@ function zaito_lm_run() {
     if ( 'zaito-work.com' !== wp_parse_url( home_url(), PHP_URL_HOST ) || ( defined( 'ZAITO_STAGING' ) && ZAITO_STAGING ) ) {
         return 'sales mail: 本番ではないので送らない';
     }
-    if ( (int) wp_date( 'N' ) >= 6 ) {
-        return $msg( '土日なので送らなかった' );
+    $hour = (int) wp_date( 'G' );
+    if ( (int) wp_date( 'N' ) >= 6 || ( ! $force && ( $hour < 10 || $hour > 18 ) ) ) {
+        return 'sales mail: 送る時間ではない';
     }
     if ( get_option( 'zaito_lm_paused' ) ) {
         return $msg( '止めているので送らなかった' );
@@ -204,25 +330,54 @@ function zaito_lm_run() {
     if ( '' === $name ) {
         return $msg( '差出人の名前が空なので送らなかった' );
     }
-    $queue = zaito_lm_queue( ZAITO_LM_DAILY );
-    if ( ! $queue ) {
-        return $msg( '送信OKでメールの会社がないので、送らなかった' );
+    if ( '' === (string) get_option( 'zaito_lm_ramp_start', '' ) ) {
+        update_option( 'zaito_lm_ramp_start', current_time( 'Y-m-d' ), false );
     }
+    $approved = zaito_lm_auto_approve();
+    $day      = zaito_lm_today();
+    $cap      = zaito_lm_daily_cap();
+    if ( $day['stopped'] ) {
+        return $msg( '今日は送れないメールが多かったので止めている' );
+    }
+    $left = $cap - $day['sent'];
+    if ( $left <= 0 ) {
+        return $msg( "今日の上限（{$cap}社）まで送った" );
+    }
+    $batch = $force ? $left : min( $left, (int) ceil( $cap / 9 ) );
     $sent  = 0;
     $fail  = 0;
-    foreach ( $queue as $id ) {
-        if ( zaito_lm_send_one( $id, $name, 'メール（自動）' ) ) {
-            $sent++;
-        } else {
-            $fail++;
-        }
-        sleep( 3 );
+    foreach ( zaito_lm_queue( $batch ) as $id ) {
+        zaito_lm_send_one( $id, $name, 'メール（自動）' ) ? $sent++ : $fail++;
+        sleep( 2 );
     }
-    $left = count( zaito_lm_queue() );
-    return $msg( "送った {$sent}社・送れなかった {$fail}社・残り {$left}社" );
+    foreach ( zaito_lm_followup_queue( max( 0, $batch - $sent - $fail ) ) as $id ) {
+        zaito_lm_send_followup( $id, $name ) ? $sent++ : $fail++;
+        sleep( 2 );
+    }
+    $day['sent'] += $sent;
+    $day['fail'] += $fail;
+    // 送れないメールが、その日5通以上かつ2割を超えたら、その日はそこで止める
+    if ( $day['fail'] >= 5 && $day['fail'] > ( $day['sent'] + $day['fail'] ) * 0.2 ) {
+        $day['stopped'] = 1;
+    }
+    update_option( 'zaito_lm_day', $day, false );
+    return $msg( "今回 送った {$sent}社・送れなかった {$fail}社（今日 {$day['sent']}/{$cap}社）" . ( $approved ? "・自動で送信OK {$approved}社" : '' ) . ( $day['stopped'] ? '・送れないメールが多いので今日は止めた' : '' ) );
+}
+add_action( 'zaito_lm_tick', 'zaito_lm_tick' );
+
+/** 1時間ごとの自動送信を、WP-Cron に入れておく（本番だけ）。 */
+function zaito_lm_schedule() {
+    if ( 'zaito-work.com' === wp_parse_url( home_url(), PHP_URL_HOST ) && ! ( defined( 'ZAITO_STAGING' ) && ZAITO_STAGING ) && ! wp_next_scheduled( 'zaito_lm_tick' ) ) {
+        wp_schedule_event( time() + 300, 'hourly', 'zaito_lm_tick' );
+    }
+}
+add_action( 'init', 'zaito_lm_schedule' );
+
+/** サーバーの Cron（cron/sales-mail.php）から呼ぶとき。その日の上限の残りを送る。 */
+function zaito_lm_run() {
+    return zaito_lm_tick( true );
 }
 
-/** 管理画面のボタン。戻り値はお知らせの文（何もしなければ空）。 */
 function zaito_lm_handle_post() {
     if ( ! current_user_can( 'manage_options' ) || empty( $_POST['zl_lm_action'] ) ) {
         return '';
@@ -233,6 +388,7 @@ function zaito_lm_handle_post() {
         $name = isset( $_POST['zl_lm_sender'] ) ? sanitize_text_field( wp_unslash( $_POST['zl_lm_sender'] ) ) : '';
         update_option( 'zaito_lm_sender', mb_substr( $name, 0, 30 ), false );
         update_option( 'zaito_lm_paused', empty( $_POST['zl_lm_paused'] ) ? 0 : 1, false );
+        update_option( 'zaito_lm_auto', empty( $_POST['zl_lm_auto'] ) ? 0 : 1, false );
         return 'メールの自動送信の設定を保存しました。';
     }
     if ( 'approve' === $action ) {
@@ -241,7 +397,7 @@ function zaito_lm_handle_post() {
             zaito_lead_set_status( $id, 'approved' );
             $n++;
         }
-        return "候補のうち、アドレスが分かる {$n}社を「送信OK」にしました。平日の10時に " . ZAITO_LM_DAILY . '社ずつ自動で送ります。';
+        return "候補のうち、アドレスが分かる {$n}社を「送信OK」にしました。平日の10時から、1日の上限まで少しずつ自動で送ります。";
     }
     return '';
 }
@@ -256,7 +412,9 @@ function zaito_lm_render_box() {
     ?>
     <div style="background:#fff;border:1px solid #c3c4c7;border-radius:6px;padding:12px 16px;margin:16px 0;max-width:900px">
       <h2 style="margin:0 0 6px">メールの自動送信</h2>
-      <p style="margin:0 0 8px">「送信OK」で、メールアドレスが分かっている会社（連絡先がフォームでも、サイトにアドレスが載っていれば対象）に、平日の10時に <?php echo (int) ZAITO_LM_DAILY; ?>社ずつ info@zaito-work.com から掲載のお願いを送ります。送った会社は自動で「送った」になります。アドレスが分からないフォームだけの会社には送りません（週に1回、Chrome でまとめて送ります）。</p>
+      <?php $zl_day = zaito_lm_today(); $zl_auto = (bool) get_option( 'zaito_lm_auto', 1 ); $zl_start = (string) get_option( 'zaito_lm_ramp_start', '' ); ?>
+      <p style="margin:0 0 8px">「送信OK」で、メールアドレスが分かっている会社に、平日の10時〜18時、1時間ごとに少しずつ info@zaito-work.com から掲載のお願いを送ります。1日に送る数は、始めた日から 1週目20社・2週目40社・3週目70社・4週目から100社です。送って7日たっても返事がない会社には、追いかけのメールを1回だけ送ります。<?php echo $zl_auto ? '条件に合う候補（連絡先あり・同業でない・お断りなし）は、自動で「送信OK」にします。' : ''; ?>フォームしかない会社は、営業ダッシュボードの「送る」に並びます。</p>
+      <p style="margin:0 0 8px"><b>今日：<?php echo (int) $zl_day['sent']; ?> / <?php echo (int) zaito_lm_daily_cap(); ?>社</b>（送れなかった <?php echo (int) $zl_day['fail']; ?>通<?php echo $zl_day['stopped'] ? '・送れないメールが多いので今日は止めています' : ''; ?>）　／　始めた日：<?php echo esc_html( '' !== $zl_start ? $zl_start : 'まだ' ); ?></p>
       <p style="margin:0 0 8px"><b>送る予定：<?php echo (int) $queue; ?>社</b>（送信OK・アドレスあり）　／　候補のうちアドレスが分かる会社：<?php echo (int) $cands; ?>社　／
         <?php echo is_array( $last ) ? esc_html( '前回：' . $last['at'] . '（' . $last['msg'] . '）' ) : 'まだ一度も動いていません。'; ?>
         <?php echo $paused ? '<b style="color:#b32d2e">　いまは止めています。</b>' : ''; ?></p>
@@ -265,10 +423,11 @@ function zaito_lm_render_box() {
         <input type="hidden" name="zl_lm_action" value="save">
         <label>本文の差出人の名前 <input type="text" name="zl_lm_sender" value="<?php echo esc_attr( $name ); ?>" placeholder="例：山田 太郎" style="width:160px"></label>
         <label><input type="checkbox" name="zl_lm_paused" value="1" <?php checked( $paused ); ?>> 自動送信を止める</label>
+        <label><input type="checkbox" name="zl_lm_auto" value="1" <?php checked( (bool) get_option( 'zaito_lm_auto', 1 ) ); ?>> 条件に合う候補を自動で送信OKにする</label>
         <button class="button">保存</button>
       </form>
       <?php if ( $cands ) : ?>
-      <form method="post" onsubmit="return confirm('候補のうち、アドレスが分かる <?php echo (int) $cands; ?>社を「送信OK」にします。次の平日の10時から、 <?php echo (int) ZAITO_LM_DAILY; ?>社ずつ自動で送ります。よろしいですか？');" style="margin:0">
+      <form method="post" onsubmit="return confirm('候補のうち、アドレスが分かる <?php echo (int) $cands; ?>社を「送信OK」にします。次の平日の10時から、1日の上限まで少しずつ自動で送ります。よろしいですか？');" style="margin:0">
         <?php wp_nonce_field( 'zaito_lm' ); ?>
         <input type="hidden" name="zl_lm_action" value="approve">
         <button class="button button-primary">候補のうちアドレスが分かる<?php echo (int) $cands; ?>社を「送信OK」にする</button>
