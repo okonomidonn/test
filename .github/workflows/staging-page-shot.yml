@@ -8,6 +8,10 @@ on:
       path:
         description: "撮るページのパス（例 /guide/jugyou-ryouritsu-zaitaku-baito/）"
         required: true
+      admin:
+        description: "管理画面を撮るなら yes（試験環境の管理者としてログインした状態で撮る。ログイン情報はログに出さない）"
+        required: false
+        default: "no"
   # 新しいワークフローを手で動かせるようにするため（push のときは何もしない）。
   push:
     branches:
@@ -24,10 +28,11 @@ jobs:
       S: zaito-work.com/public_html/staging.zaito-work.com
       BASE: https://staging.zaito-work.com
       ZPATH: ${{ inputs.path }}
+      ZADMIN: ${{ inputs.admin }}
     steps:
       - name: Check the path
         run: |
-          echo "$ZPATH" | grep -Eq '^/[A-Za-z0-9/_?=&.-]*$' || { echo "パスが正しくない"; exit 1; }
+          echo "$ZPATH" | grep -Eq '^/[A-Za-z0-9/_?=&.%-]*$' || { echo "パスが正しくない"; exit 1; }
       - name: Set up SSH
         run: |
           mkdir -p ~/.ssh
@@ -45,6 +50,14 @@ jobs:
           key=$(echo '<?php echo zaito_staging_key();' | $HELPER)
           echo "::add-mask::$key"
           echo "STG_KEY=$key" >> "$GITHUB_ENV"
+          if [ "$ZADMIN" = "yes" ]; then
+            # 試験環境の管理者のログイン用クッキー（1時間だけ有効）。値はマスクしてログに出さない。
+            ck=$(echo '<?php $u = get_users( array( "role" => "administrator", "number" => 1, "fields" => "ID" ) ); $id = (int) $u[0]; $exp = time() + HOUR_IN_SECONDS; echo SECURE_AUTH_COOKIE . "=" . wp_generate_auth_cookie( $id, $exp, "secure_auth" ) . "\n" . LOGGED_IN_COOKIE . "=" . wp_generate_auth_cookie( $id, $exp, "logged_in" );' | $HELPER)
+            while IFS= read -r line; do echo "::add-mask::${line#*=}"; done <<< "$ck"
+            b64=$(echo "$ck" | base64 -w0)
+            echo "::add-mask::$b64"
+            echo "ADMIN_CK=$b64" >> "$GITHUB_ENV"
+          fi
       - name: Take the shots
         run: |
           mkdir -p /tmp/pw shots && cd /tmp/pw
@@ -57,6 +70,12 @@ jobs:
           (async () => {
             const host = new URL(process.env.BASE).hostname;
             const gate = [{ name: 'zaito_stg', value: process.env.STG_KEY, domain: host, path: '/', secure: true, httpOnly: true }];
+            if (process.env.ADMIN_CK) {
+              for (const line of Buffer.from(process.env.ADMIN_CK, 'base64').toString().split('\n').filter(Boolean)) {
+                const i = line.indexOf('=');
+                gate.push({ name: line.slice(0, i), value: line.slice(i + 1), domain: host, path: '/', secure: true, httpOnly: true });
+              }
+            }
             const b = await chromium.launch();
             for (const [name, opt] of [['sp', { ...devices['iPhone 13'] }], ['pc', { viewport: { width: 1280, height: 900 } }]]) {
               const c = await b.newContext({ ...opt, locale: 'ja-JP' });

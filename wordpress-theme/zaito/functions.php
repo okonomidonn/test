@@ -1967,6 +1967,8 @@ require_once get_template_directory() . '/inc/sales-leads.php';
 require_once get_template_directory() . '/inc/lead-collect.php';
 // 営業先リストの「送信OK」でメールの会社に、平日10時に少しずつ自動で送る（cron/sales-mail.php から。2026-12-12）
 require_once get_template_directory() . '/inc/sales-mail-auto.php';
+// 営業ダッシュボード（送った記録・返事・応募・文面を1画面で見る。2026-12-14）
+require_once get_template_directory() . '/inc/sales-dashboard.php';
 // まとめ求人（/remote/）: 公開されている完全在宅の求人を運営が確認してまとめたもの
 require_once get_template_directory() . '/inc/remote-jobs.php';
 

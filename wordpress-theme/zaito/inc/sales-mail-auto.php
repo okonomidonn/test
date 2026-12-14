@@ -163,9 +163,15 @@ function zaito_lm_run() {
         // 同じ会社に二度送らないよう、送る前に印を付ける（途中で止まっても、次の日にもう一度は送らない）。
         update_post_meta( $id, '_zl_mail_tried', $today );
         $note = (string) zaito_lead_get( $id, 'note' );
-        $ok   = wp_mail( zaito_lm_address( $id ), zaito_lm_subject( $id ), zaito_lm_body( $id, $name ), $headers );
+        $to   = zaito_lm_address( $id );
+        $subj = zaito_lm_subject( $id );
+        $body = zaito_lm_body( $id, $name );
+        $ok   = wp_mail( $to, $subj, $body, $headers );
         if ( $ok ) {
             zaito_lead_set_status( $id, 'sent' );
+            if ( function_exists( 'zaito_sales_log_add' ) ) { // 営業ダッシュボードの「送った記録」
+                zaito_sales_log_add( array( 'company' => get_the_title( $id ), 'to' => $to, 'subject' => $subj, 'body' => $body, 'channel' => 'メール（自動）', 'lead_id' => $id ) );
+            }
             update_post_meta( $id, '_zl_note', trim( $note . "\n" . $today . ' メールで自動送信' ) );
             $sent++;
         } else {

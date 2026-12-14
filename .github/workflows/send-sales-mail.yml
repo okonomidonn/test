@@ -107,6 +107,10 @@ jobs:
                   foreach ( (array) ( $m["cc"] ?? array() ) as $c ) { if ( is_email( $c ) ) { $headers[] = "Cc: " . $c; } }
                   $ok = wp_mail( $m["to"], $m["subject"], $m["body"], $headers, $files );
                   echo ( $ok ? "送信した: " : "送れなかった: " ) . $m["company"] . " " . $m["to"] . "（CC " . count( (array) ( $m["cc"] ?? array() ) ) . "・添付 " . count( $files ) . "）\n";
+                  // 営業ダッシュボードの「送った記録」に残す
+                  if ( $ok && function_exists( "zaito_sales_log_add" ) ) {
+                      zaito_sales_log_add( array( "company" => (string) $m["company"], "to" => (string) $m["to"], "subject" => (string) $m["subject"], "body" => (string) $m["body"], "channel" => "メール（info@）" ) );
+                  }
                   // 営業先リストにある会社なら「送った」にする（候補・送信OKのときだけ。返事や掲載中の会社は変えない）
                   if ( $ok && function_exists( "zaito_lead_find" ) ) {
                       $lid = zaito_lead_find( zaito_lead_domain( $m["to"] ), (string) $m["company"] );
