@@ -22,7 +22,7 @@ define( 'ZAITO_LC_MAX_COMPANIES', 120 ); // 1日に詳しく見る会社の数�
 
 /** 会社のサイトとして扱わないドメイン（求人サイト・SNS など）。 */
 function zaito_lc_not_company() {
-    return array( 'herp.careers', 'herp.cloud', 'herp.co.jp', 'google.com', 'googletagmanager.com', 'forms.gle', 'twitter.com', 'x.com', 'facebook.com', 'instagram.com', 'linkedin.com', 'youtube.com', 'note.com', 'wantedly.com', 'prtimes.jp', 'apple.com', 'tiktok.com', 'line.me', 'github.com' );
+    return array( 'herp.careers', 'herp.cloud', 'herp.co.jp', 'google.com', 'googletagmanager.com', 'forms.gle', 'twitter.com', 'x.com', 'facebook.com', 'instagram.com', 'linkedin.com', 'youtube.com', 'note.com', 'wantedly.com', 'prtimes.jp', 'apple.com', 'tiktok.com', 'line.me', 'github.com', 'in-fra.jp', 'legaseed.co.jp', 'amazonaws.com' );
 }
 
 function zaito_lc_fetch( $url ) {
@@ -339,6 +339,95 @@ function zaito_lc_collect_herp() {
     return array( 'seen' => count( $links ), 'added' => $added, 'known' => $known );
 }
 
+/* ---------- Infraインターン（2026-12-14 運営者「営業先リストを HERP 以外からも取りたい」） ---------- */
+
+/**
+ * Infraインターンの「フルリモート/オンライン/在宅勤務可」の長期インターン一覧（学生向け）から、会社を集めて営業先リストに足す。
+ * robots.txt で禁止されていない一覧と募集のページだけを読む。前に見た募集は読みに行かない。募集終了の募集は足さない。
+ */
+function zaito_lc_collect_infra() {
+    $seen = get_option( 'zaito_lc_infra_seen', array() );
+    $seen = is_array( $seen ) ? $seen : array();
+    $ids  = array();
+    for ( $p = 1; $p <= ZAITO_LC_MAX_PAGES; $p++ ) {
+        $page = zaito_lc_fetch( 'https://www.in-fra.jp/long-internships/features/22' . ( $p > 1 ? '?page=' . $p : '' ) );
+        if ( ! preg_match_all( '#/long-internships/(\d+)#', $page, $m ) ) {
+            break;
+        }
+        foreach ( $m[1] as $id ) {
+            $ids[ $id ] = true;
+        }
+    }
+    $added = 0;
+    $known = 0;
+    $done  = 0;
+    foreach ( array_keys( $ids ) as $id ) {
+        if ( isset( $seen[ $id ] ) ) {
+            $known++;
+            continue;
+        }
+        if ( $done >= ZAITO_LC_MAX_COMPANIES ) {
+            break;
+        }
+        $done++;
+        $url  = 'https://www.in-fra.jp/long-internships/' . $id;
+        $page = zaito_lc_fetch( $url );
+        $seen[ $id ] = current_time( 'Y-m-d' );
+        if ( '' === $page || false !== strpos( $page, '募集終了しています' ) ) {
+            continue;
+        }
+        // og:title は「募集のタイトル | 会社名」
+        if ( ! preg_match( '/property="og:title" content="([^"]+)"/u', $page, $t ) && ! preg_match( '/content="([^"]+)" property="og:title"/u', $page, $t ) ) {
+            continue;
+        }
+        $og      = html_entity_decode( $t[1], ENT_QUOTES );
+        $cut     = mb_strrpos( $og, ' | ' );
+        if ( false === $cut ) {
+            continue;
+        }
+        $title   = trim( mb_substr( $og, 0, $cut ) );
+        $company = trim( mb_substr( $og, $cut + 3 ) );
+        $site    = '';
+        if ( preg_match_all( '/href="(https?:\/\/[^"]+)"/', $page, $hs ) ) {
+            foreach ( $hs[1] as $h ) {
+                $h = html_entity_decode( $h );
+                if ( zaito_lc_is_company_site( $h ) ) {
+                    $site = $h;
+                    break;
+                }
+            }
+        }
+        if ( '' === $company ) {
+            continue;
+        }
+        // 営業メールの件名に使うので、キャッチコピーではなく職種の名前にする（<title> は「会社名 職種職の長期・有給インターンシップ - …」）
+        if ( preg_match( '/<title>' . preg_quote( esc_html( $company ), '/' ) . '\s*(.+?)職の長期/u', $page, $jm ) || preg_match( '/<title>' . preg_quote( $company, '/' ) . '\s*(.+?)職の長期/u', $page, $jm ) ) {
+            $title = trim( html_entity_decode( $jm[1], ENT_QUOTES ) ) . 'の長期インターン';
+        }
+        $row = array(
+            'company'    => $company,
+            'site_url'   => $site,
+            'contact'    => $site ? zaito_lc_find_contact( $site ) : '',
+            'source'     => 'Infra',
+            'source_url' => $url,
+            'job_title'  => $title,
+            'size'       => '',
+            'note'       => 'Infraの「フルリモート/在宅可」の長期インターンから自動で追加',
+        );
+        if ( zaito_lc_is_listed( $company ) ) {
+            $row['note'] .= '・zaitoのまとめ求人に掲載中';
+        }
+        list( $lid, $created ) = zaito_lead_upsert( $row );
+        if ( $created ) {
+            $added++;
+        } elseif ( $lid ) {
+            $known++;
+        }
+    }
+    update_option( 'zaito_lc_infra_seen', $seen, false );
+    return array( 'seen' => count( $ids ), 'added' => $added, 'known' => $known );
+}
+
 /** zaito のまとめ求人に、今載っている会社か。 */
 function zaito_lc_is_listed( $company ) {
     static $listed = null;
@@ -362,6 +451,8 @@ function zaito_lead_collect_run() {
     }
     $h   = zaito_lc_collect_herp();
     $msg = 'leads: HERP 見た会社 ' . $h['seen'] . '・新しい候補 ' . $h['added'] . '・既知 ' . $h['known'];
+    $i   = zaito_lc_collect_infra();
+    $msg .= '／Infra 見た募集 ' . $i['seen'] . '・新しい候補 ' . $i['added'] . '・既知 ' . $i['known'];
     $f   = zaito_lc_fill_mail( 30 );
     $msg .= '・メールを探した ' . $f['looked'] . '社（見つかった ' . $f['hit'] . '社）';
     update_option( 'zaito_lc_last', array( 'at' => current_time( 'Y-m-d H:i' ), 'msg' => $msg ), false );

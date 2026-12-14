@@ -1,0 +1,69 @@
+name: Prod app admin message (応募のやりとりに、運営からのメッセージを送る)
+
+# 2026-12-14 運営者「SLJの学生にメッセージを送りたい、追いメッセージ」。運営者が文面を確かめて「送って」と言ったときだけ、手で動かす。
+# sales/messages/ の文面を、直接掲載の応募のやりとりに「運営」として足し、学生に通知メールを送る（企業には送らない）。
+# confirm に send と入れないと送らない（文字数の確認だけ）。ログには応募の番号と文字数だけ出す。
+on:
+  workflow_dispatch:
+    inputs:
+      app_id:
+        description: "応募の番号"
+        required: true
+      file:
+        description: "sales/messages/ の中のファイル名"
+        required: true
+      confirm:
+        description: "送るなら send"
+        required: true
+        default: "dry-run"
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/prod-app-admin-message.yml"
+
+jobs:
+  send:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      APP_ID: ${{ inputs.app_id }}
+      ZFILE: ${{ inputs.file }}
+      CONFIRM: ${{ inputs.confirm }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the input
+        run: |
+          case "$APP_ID" in ''|*[!0-9]*) echo "応募の番号は数字で"; exit 1;; esac
+          case "$ZFILE" in */*|..*) echo "ファイル名が正しくない"; exit 1;; esac
+          test -f "sales/messages/$ZFILE" || { echo "文面のファイルがない"; exit 1; }
+          echo "文字数: $(wc -m < "sales/messages/$ZFILE")"
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+      - name: Send
+        run: |
+          SEND=0; [ "$CONFIRM" = "send" ] && SEND=1
+          { echo '<?php'; echo "\$app = $APP_ID; \$send = $SEND; \$text = base64_decode( '$(base64 -w0 "sales/messages/$ZFILE")' );"; cat <<'PHP'
+          if ( 'zaito-work.com' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) { echo "本番ではないので中止\n"; exit( 1 ); }
+          if ( 'zaito_application' !== get_post_type( $app ) ) { echo "応募が見つからない\n"; exit( 1 ); }
+          echo '応募' . $app . '：やりとり ' . count( zaito_direct_messages( $app ) ) . "件\n";
+          if ( ! $send ) { echo "確認だけ（送っていない）\n"; exit( 0 ); }
+          $text = trim( $text );
+          zaito_direct_add_message( $app, 'admin', get_current_user_id(), $text, false );
+          // 運営のメッセージは学生あて：学生に未読のしるしを付け、企業のしるしは付けない。通知メールは学生にだけ送る。
+          update_post_meta( $app, 'unread_student', 1 );
+          delete_post_meta( $app, 'unread_company' );
+          $job = get_post( (int) get_post_meta( $app, 'job_id', true ) );
+          zaito_direct_mail_student( $app, '【zaito】応募した求人について、運営からのお知らせです', '運営からのお知らせ', '「' . ( $job ? $job->post_title : '' ) . '」のやりとりに、zaito運営からメッセージを送りました：' . "\n" . mb_strimwidth( preg_replace( '/\s+/u', ' ', $text ), 0, 120, '…' ), 'メッセージを見る' );
+          echo "送った：やりとり " . count( zaito_direct_messages( $app ) ) . "件になった\n";
+          PHP
+          } | sed 's/^          //' > /tmp/m.php
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=zaito-work.com/public_html eval-file -" < /tmp/m.php
