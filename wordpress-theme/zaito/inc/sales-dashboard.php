@@ -157,16 +157,25 @@ function zaito_sales_dash_render() {
     }
     $tabs = array(
         'overview' => '概要',
+        'send'     => '送る',
         'logs'     => '送った記録',
         'replies'  => '返事・掲載',
         'apps'     => '応募',
+        'collect'  => '候補を集める',
         'template' => '文面',
     );
+    $notice = zaito_sales_dash_handle_post();
+    if ( '' === $notice && function_exists( 'zaito_lm_handle_post' ) ) {
+        $notice = zaito_lm_handle_post();
+    }
     $tab  = isset( $_GET['tab'] ) && isset( $tabs[ $_GET['tab'] ] ) ? sanitize_key( $_GET['tab'] ) : 'overview'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
     $base = admin_url( 'admin.php?page=zaito-sales' );
     zaito_sales_dash_style();
     echo '<div class="wrap"><h1>営業ダッシュボード</h1>';
     echo '<p class="description">送った会社・送った文面・返事・応募を、ここでまとめて見られます。営業先の状況を変えるときは「<a href="' . esc_url( admin_url( 'edit.php?post_type=job_listing&page=zaito-leads' ) ) . '">営業先リスト</a>」、応募の対応は「<a href="' . esc_url( admin_url( 'admin.php?page=zaito-direct&tab=apps' ) ) . '">直接掲載</a>」から。</p>';
+    if ( $notice ) {
+        echo '<div class="notice notice-success"><p>' . esc_html( $notice ) . '</p></div>';
+    }
     echo '<nav class="zsd-tabs">';
     foreach ( $tabs as $k => $label ) {
         echo '<a class="' . ( $k === $tab ? 'on' : '' ) . '" href="' . esc_url( add_query_arg( 'tab', $k, $base ) ) . '">' . esc_html( $label ) . '</a>';
@@ -345,9 +354,243 @@ function zaito_sales_dash_apps( $base ) {
     echo '</tbody></table>';
 }
 
-function zaito_sales_dash_template( $base ) {
+/** 本番だけで送る（試験環境から相手の会社に送らないため）。 */
+function zaito_sales_dash_can_send() {
+    return 'zaito-work.com' === wp_parse_url( home_url(), PHP_URL_HOST ) && ! ( defined( 'ZAITO_STAGING' ) && ZAITO_STAGING );
+}
+
+/** フォームに貼る本文（メールの本文から、返信のお願いをメールアドレスあてに変え、配信停止の一文を外したもの）。 */
+function zaito_sales_form_body( $id, $name ) {
+    $body = zaito_lm_body( $id, $name );
+    $body = str_replace( '本メールにご返信いただけますと幸いです。', 'info@zaito-work.com までご連絡いただけますと幸いです。', $body );
+    return preg_replace( '/\n本メールは、御社ウェブサイトに掲載のアドレス宛に[^\n]*\n?/u', '', $body );
+}
+
+/** 候補集め・アドレス探しを、画面を待たせずに裏で動かす（WP-Cron）。 */
+function zaito_sales_collect_event() {
+    if ( function_exists( 'zaito_lead_collect_run' ) ) {
+        @set_time_limit( 0 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+        zaito_lead_collect_run();
+    }
+}
+add_action( 'zaito_sales_collect_event', 'zaito_sales_collect_event' );
+
+function zaito_sales_findmail_event() {
+    if ( function_exists( 'zaito_lc_fill_mail' ) ) {
+        @set_time_limit( 0 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+        $f = zaito_lc_fill_mail( 30 );
+        update_option( 'zaito_lc_mail_last', array( 'at' => current_time( 'Y-m-d H:i' ), 'msg' => 'メールを探した ' . $f['looked'] . '社（見つかった ' . $f['hit'] . '社）' ), false );
+    }
+}
+add_action( 'zaito_sales_findmail_event', 'zaito_sales_findmail_event' );
+
+/** ダッシュボードのボタンの処理。表示する一言を返す。 */
+function zaito_sales_dash_handle_post() {
+    if ( empty( $_POST['zsd_action'] ) || ! current_user_can( 'manage_options' ) ) {
+        return '';
+    }
+    check_admin_referer( 'zaito_sales_dash' );
+    $action = sanitize_key( wp_unslash( $_POST['zsd_action'] ) );
+    $ids    = array_map( 'intval', (array) ( $_POST['ids'] ?? array() ) );
+    $ids    = array_values( array_filter( $ids, function ( $id ) {
+        return 'zaito_lead' === get_post_type( $id );
+    } ) );
+    $name   = trim( (string) get_option( 'zaito_lm_sender', '' ) );
+
+    if ( 'save_tpl' === $action ) {
+        $subj = isset( $_POST['tpl_subject'] ) ? sanitize_text_field( wp_unslash( $_POST['tpl_subject'] ) ) : '';
+        $body = isset( $_POST['tpl_body'] ) ? sanitize_textarea_field( wp_unslash( $_POST['tpl_body'] ) ) : '';
+        update_option( 'zaito_lm_tpl_subject', $subj === zaito_lm_default_template( 'subject' ) ? '' : $subj, false );
+        update_option( 'zaito_lm_tpl_body', str_replace( "\r\n", "\n", $body ) === zaito_lm_default_template( 'body' ) ? '' : str_replace( "\r\n", "\n", $body ), false );
+        return '文面を保存しました。次に送るメールから、この文面になります。';
+    }
+    if ( 'reset_tpl' === $action ) {
+        delete_option( 'zaito_lm_tpl_subject' );
+        delete_option( 'zaito_lm_tpl_body' );
+        return '文面を最初のものに戻しました。';
+    }
+    if ( 'send_mail' === $action ) {
+        if ( ! zaito_sales_dash_can_send() ) {
+            return '本番ではないので送りませんでした。';
+        }
+        if ( '' === $name ) {
+            return '差出人の名前が空なので送りませんでした。上の「本文の差出人の名前」を入れて保存してください。';
+        }
+        $ok = 0; $ng = 0;
+        foreach ( array_slice( $ids, 0, ZAITO_LM_DAILY ) as $id ) {
+            if ( 'approved' !== zaito_lead_get( $id, 'status' ) ) {
+                continue;
+            }
+            zaito_lm_send_one( $id, $name, 'メール（ダッシュボード）' ) ? $ok++ : $ng++;
+            sleep( 1 );
+        }
+        return "送りました：{$ok}社" . ( $ng ? "／送れなかった：{$ng}社（営業先リストのメモに残しています）" : '' );
+    }
+    if ( 'mark_form_sent' === $action ) {
+        $n = 0;
+        foreach ( $ids as $id ) {
+            if ( ! in_array( zaito_lead_get( $id, 'status' ), array( 'candidate', 'approved' ), true ) ) {
+                continue;
+            }
+            zaito_lead_set_status( $id, 'sent' );
+            update_post_meta( $id, '_zl_note', trim( zaito_lead_get( $id, 'note' ) . "\n" . current_time( 'Y-m-d' ) . ' フォームで送信（ダッシュボードで記録）' ) );
+            zaito_sales_log_add( array( 'company' => get_the_title( $id ), 'to' => zaito_lead_get( $id, 'contact' ), 'subject' => zaito_lm_subject( $id ), 'body' => zaito_sales_form_body( $id, '' !== $name ? $name : '〇〇' ), 'channel' => 'フォーム（手で送信）', 'lead_id' => $id ) );
+            $n++;
+        }
+        return "{$n}社を「送った」にして、送った記録に残しました。";
+    }
+    if ( 'approve' === $action || 'skip' === $action ) {
+        $n = 0;
+        foreach ( $ids as $id ) {
+            if ( 'candidate' === zaito_lead_get( $id, 'status' ) ) {
+                zaito_lead_set_status( $id, 'approve' === $action ? 'approved' : 'skip' );
+                $n++;
+            }
+        }
+        return 'approve' === $action ? "{$n}社を「送信OK」にしました。「送る」タブから送れます。" : "{$n}社を「送らない」にしました。";
+    }
+    if ( 'collect_now' === $action || 'find_mail_now' === $action ) {
+        $hook = 'collect_now' === $action ? 'zaito_sales_collect_event' : 'zaito_sales_findmail_event';
+        if ( ! wp_next_scheduled( $hook ) ) {
+            wp_schedule_single_event( time(), $hook );
+        }
+        spawn_cron();
+        return 'collect_now' === $action ? '候補集めを始めました。数分かかります。しばらくしてからこの画面を開き直してください。' : 'メールアドレス探しを始めました。数分かかります。しばらくしてからこの画面を開き直してください。';
+    }
+    return '';
+}
+
+/** 送信OKの会社（メールで送れる会社と、フォームの会社）。 */
+function zaito_sales_dash_approved() {
+    $ids  = get_posts( array(
+        'post_type'        => 'zaito_lead',
+        'post_status'      => 'any',
+        'posts_per_page'   => 300,
+        'fields'           => 'ids',
+        'orderby'          => 'date',
+        'order'            => 'ASC',
+        'suppress_filters' => true,
+        'meta_query'       => array( array( 'key' => '_zl_status', 'value' => 'approved' ) ),
+    ) );
+    $mail = array();
+    $form = array();
+    foreach ( $ids as $id ) {
+        if ( '' !== zaito_lm_address( $id ) && ! get_post_meta( $id, '_zl_mail_tried', true ) ) {
+            $mail[] = (int) $id;
+        } elseif ( preg_match( '#^https?://#', (string) zaito_lead_get( $id, 'contact' ) ) ) {
+            $form[] = (int) $id;
+        }
+    }
+    return array( $mail, $form );
+}
+
+function zaito_sales_dash_send( $base ) {
+    list( $mail, $form ) = zaito_sales_dash_approved();
     $name = trim( (string) get_option( 'zaito_lm_sender', '' ) );
-    $name = '' === $name ? '〇〇' : $name;
+    $shown = '' !== $name ? $name : '〇〇';
+    if ( function_exists( 'zaito_lm_render_box' ) ) {
+        zaito_lm_render_box();
+    }
+    if ( ! zaito_sales_dash_can_send() ) {
+        echo '<p style="color:#b32d2e">ここは本番ではないので、送るボタンを押しても送りません。</p>';
+    }
+
+    echo '<h2>メールで送る（' . count( $mail ) . '社）</h2>';
+    echo '<p class="zsd-muted">「送信OK」で、メールアドレスが分かっている会社です。チェックして「いま送る」を押すと、info@zaito-work.com から、下の件名と本文で送ります（1回に' . (int) ZAITO_LM_DAILY . '社まで）。送らずに置いておけば、平日10時の自動送信でも送られます。</p>';
+    if ( $mail ) {
+        echo '<form method="post" onsubmit="return confirm(\'チェックした会社に、いまメールを送ります。よろしいですか？\');">';
+        wp_nonce_field( 'zaito_sales_dash' );
+        echo '<input type="hidden" name="zsd_action" value="send_mail">';
+        echo '<table class="widefat striped zsd-t"><thead><tr><th style="width:24px"><input type="checkbox" onclick="this.closest(\'table\').querySelectorAll(\'.zsd-pick\').forEach(c=>c.checked=this.checked)"></th><th style="width:22%">会社</th><th style="width:20%">送り先</th><th>件名と本文</th></tr></thead><tbody>';
+        foreach ( $mail as $id ) {
+            echo '<tr><td><input type="checkbox" class="zsd-pick" name="ids[]" value="' . (int) $id . '"></td><td><b>' . esc_html( get_the_title( $id ) ) . '</b></td><td>' . esc_html( zaito_lm_address( $id ) ) . '</td>';
+            echo '<td><b>' . esc_html( zaito_lm_subject( $id ) ) . '</b><details><summary>本文を見る</summary><div class="zsd-body">' . esc_html( zaito_lm_body( $id, $shown ) ) . '</div></details></td></tr>';
+        }
+        echo '</tbody></table><p><button class="button button-primary">チェックした会社にいま送る</button></p></form>';
+    } else {
+        echo '<p>いまはありません。「候補を集める」タブで候補を「送信OK」にすると、ここに出ます。</p>';
+    }
+
+    echo '<h2 style="margin-top:28px">フォームで送る（' . count( $form ) . '社）</h2>';
+    echo '<p class="zsd-muted">メールアドレスが分からず、問い合わせフォームしかない会社です。サーバーからは送れないので、「フォームを開く」でページを開き、件名と本文をコピーして貼って送ってください（PCの Chrome に頼むこともできます）。送ったら「送った」にチェックして下のボタンを押すと、送った記録に残ります。</p>';
+    if ( $form ) {
+        echo '<form method="post">';
+        wp_nonce_field( 'zaito_sales_dash' );
+        echo '<input type="hidden" name="zsd_action" value="mark_form_sent">';
+        echo '<table class="widefat striped zsd-t"><thead><tr><th style="width:44px">送った</th><th style="width:22%">会社</th><th>件名と本文</th></tr></thead><tbody>';
+        foreach ( $form as $id ) {
+            $subj = zaito_lm_subject( $id );
+            $body = zaito_sales_form_body( $id, $shown );
+            echo '<tr><td><input type="checkbox" name="ids[]" value="' . (int) $id . '"></td><td><b>' . esc_html( get_the_title( $id ) ) . '</b><br><a class="button button-small" style="margin-top:4px" href="' . esc_url( zaito_lead_get( $id, 'contact' ) ) . '" target="_blank" rel="noopener">フォームを開く</a></td>';
+            echo '<td><b>' . esc_html( $subj ) . '</b> <button type="button" class="button button-small" data-copy="' . esc_attr( $subj ) . '">件名をコピー</button>';
+            echo '<details><summary>本文を見る</summary><div class="zsd-body">' . esc_html( $body ) . '</div><button type="button" class="button button-small" style="margin-top:6px" data-copy="' . esc_attr( $body ) . '">本文をコピー</button></details></td></tr>';
+        }
+        echo '</tbody></table><p><button class="button">チェックした会社を「送った」にする</button></p></form>';
+        echo '<script>document.querySelectorAll("[data-copy]").forEach(function(b){b.addEventListener("click",function(){navigator.clipboard.writeText(b.dataset.copy).then(function(){var t=b.textContent;b.textContent="コピーしました";setTimeout(function(){b.textContent=t},1500)})})});</script>';
+    } else {
+        echo '<p>いまはありません。</p>';
+    }
+}
+
+function zaito_sales_dash_collect( $base ) {
+    $last  = get_option( 'zaito_lc_last' );
+    $mlast = get_option( 'zaito_lc_mail_last' );
+    $sizes = zaito_lead_sizes();
+    echo '<div class="zsd-card" style="margin-bottom:18px"><h2>候補を集める</h2>';
+    echo '<p>毎朝6時15分に、HERP のフルリモートの求人（インターン・アルバイト・業務委託）から、まだリストにない会社を自動で集め、会社のサイトでメールアドレスも探しています。待たずに今すぐ動かすこともできます。</p>';
+    echo '<p class="zsd-muted">前回の候補集め：' . ( is_array( $last ) ? esc_html( $last['at'] . '（' . $last['msg'] . '）' ) : 'まだ一度も動いていません' ) . '<br>前回のアドレス探し（このボタンから）：' . ( is_array( $mlast ) ? esc_html( $mlast['at'] . '（' . $mlast['msg'] . '）' ) : 'まだありません' ) . '</p>';
+    echo '<form method="post" style="display:inline-block;margin-right:8px">';
+    wp_nonce_field( 'zaito_sales_dash' );
+    echo '<input type="hidden" name="zsd_action" value="collect_now"><button class="button button-primary">いま候補を集める</button></form>';
+    echo '<form method="post" style="display:inline-block">';
+    wp_nonce_field( 'zaito_sales_dash' );
+    echo '<input type="hidden" name="zsd_action" value="find_mail_now"><button class="button">候補のメールアドレスを探す（30社）</button></form>';
+    echo '<p class="zsd-muted" style="margin-top:8px">1社ずつ手で足すときや、CSV でまとめて足すときは「<a href="' . esc_url( admin_url( 'edit.php?post_type=job_listing&page=zaito-leads' ) ) . '">営業先リスト</a>」の下のほうから。</p></div>';
+
+    $ids = get_posts( array(
+        'post_type'        => 'zaito_lead',
+        'post_status'      => 'any',
+        'posts_per_page'   => 100,
+        'orderby'          => 'date',
+        'order'            => 'DESC',
+        'suppress_filters' => true,
+        'meta_query'       => array( array( 'key' => '_zl_status', 'value' => 'candidate' ) ),
+    ) );
+    echo '<h2>候補（新しい順に100社まで）</h2>';
+    echo '<p class="zsd-muted">送ってよい会社にチェックを入れて「送信OKにする」を押すと、「送る」タブに出ます。合わない会社は「送らないにする」へ。</p>';
+    if ( ! $ids ) {
+        echo '<p>いまは候補がありません。</p>';
+        return;
+    }
+    echo '<form method="post">';
+    wp_nonce_field( 'zaito_sales_dash' );
+    echo '<table class="widefat striped zsd-t"><thead><tr><th style="width:24px"><input type="checkbox" onclick="this.closest(\'table\').querySelectorAll(\'.zsd-pick\').forEach(c=>c.checked=this.checked)"></th><th style="width:22%">会社</th><th>見つけた求人</th><th style="width:110px">連絡先</th><th style="width:120px">大きさ</th><th style="width:90px">足した日</th></tr></thead><tbody>';
+    foreach ( $ids as $p ) {
+        $id   = $p->ID;
+        $kind = '' !== zaito_lm_address( $id ) ? 'メール' : ( preg_match( '#^https?://#', (string) zaito_lead_get( $id, 'contact' ) ) ? 'フォーム' : 'なし' );
+        $src  = zaito_lead_get( $id, 'source_url' );
+        $site = zaito_lead_get( $id, 'site_url' );
+        echo '<tr><td><input type="checkbox" class="zsd-pick" name="ids[]" value="' . (int) $id . '"></td>';
+        echo '<td><b>' . esc_html( $p->post_title ) . '</b>' . ( $site ? '<br><a href="' . esc_url( $site ) . '" target="_blank" rel="noopener">' . esc_html( zaito_lead_get( $id, 'domain' ) ) . '</a>' : '' ) . '</td>';
+        echo '<td>' . ( $src ? '<a href="' . esc_url( $src ) . '" target="_blank" rel="noopener">' . esc_html( zaito_lead_get( $id, 'job_title' ) ?: '求人を開く' ) . '</a>' : esc_html( zaito_lead_get( $id, 'job_title' ) ) ) . '<br><span class="zsd-muted">' . esc_html( zaito_lead_get( $id, 'source' ) ) . '</span></td>';
+        echo '<td>' . esc_html( $kind ) . '</td><td>' . esc_html( $sizes[ zaito_lead_get( $id, 'size' ) ] ?? '不明' ) . '</td><td>' . esc_html( get_the_date( 'n/j', $p ) ) . '</td></tr>';
+    }
+    echo '</tbody></table><p><button class="button button-primary" name="zsd_action" value="approve">チェックした会社を送信OKにする</button> <button class="button" name="zsd_action" value="skip">チェックした会社を送らないにする</button></p></form>';
+}
+
+function zaito_sales_dash_template( $base ) {
+    $name  = trim( (string) get_option( 'zaito_lm_sender', '' ) );
+    $name  = '' === $name ? '〇〇' : $name;
+    $edited = '' !== trim( (string) get_option( 'zaito_lm_tpl_body', '' ) ) || '' !== trim( (string) get_option( 'zaito_lm_tpl_subject', '' ) );
+    echo '<p class="zsd-muted">営業メールの件名と本文です。ここで直すと、メールの自動送信・「送る」タブのメール・フォームに貼る本文が、すべてこの文面になります。' . ( $edited ? '<b>いまは編集した文面を使っています。</b>' : 'いまは最初の文面を使っています。' ) . '</p>';
+    echo '<p class="zsd-muted">差し込み：<code>{会社名}</code> 相手の会社名　<code>{求人名}</code> 見つけた求人の名前　<code>{求人名（短く）}</code> 件名用に短くした求人の名前　<code>{名前}</code> 差出人の名前　<code>{紹介中の一文}</code> zaitoで紹介中の会社にだけ入る一文（改行つき）　<code>{掲載のしかた}</code> 紹介中なら「zaitoで直接」、それ以外は「zaitoに」</p>';
+    echo '<form method="post">';
+    wp_nonce_field( 'zaito_sales_dash' );
+    echo '<p><label><b>件名</b><br><input type="text" name="tpl_subject" value="' . esc_attr( zaito_lm_template( 'subject' ) ) . '" class="large-text"></label></p>';
+    echo '<p><label><b>本文</b><br><textarea name="tpl_body" rows="34" class="large-text" style="font-size:13px;line-height:1.7">' . esc_textarea( zaito_lm_template( 'body' ) ) . '</textarea></label></p>';
+    echo '<p><button class="button button-primary" name="zsd_action" value="save_tpl">文面を保存</button> ';
+    echo '<button class="button" name="zsd_action" value="reset_tpl" onclick="return confirm(\'最初の文面に戻します。よろしいですか？\')">最初の文面に戻す</button></p></form>';
+
     // 見本は、送信OKか送った会社のうち、いちばん新しい1社で作る（実際に送る文面と同じ作り方）。
     $ids = get_posts( array(
         'post_type'        => 'zaito_lead',
@@ -357,13 +600,11 @@ function zaito_sales_dash_template( $base ) {
         'suppress_filters' => true,
         'meta_query'       => array( array( 'key' => '_zl_status', 'value' => array( 'approved', 'sent' ), 'compare' => 'IN' ) ),
     ) );
-    echo '<p class="zsd-muted">メールの自動送信（平日10時・送信OKの会社）で、いま使っている文面です。件名と本文の「求人名」「会社名」は、送る会社ごとに入れ替わります。フォームから送る分（PCの Chrome）は、sales/leads/make_send_files.py で同じ文面から作っています。</p>';
-    if ( ! $ids || ! function_exists( 'zaito_lm_body' ) ) {
-        echo '<p>見本を作れる会社がありません。</p>';
+    if ( ! $ids ) {
         return;
     }
-    echo '<div class="zsd-card" style="max-width:820px"><p class="zsd-l">見本の会社：' . esc_html( get_the_title( $ids[0] ) ) . '</p>';
-    echo '<p><b>件名：</b>' . esc_html( zaito_lm_subject( $ids[0] ) ) . '</p>';
+    echo '<h2 style="margin-top:24px">見本（保存した文面で、' . esc_html( get_the_title( $ids[0] ) ) . 'に送るとき）</h2>';
+    echo '<div class="zsd-card" style="max-width:820px"><p><b>件名：</b>' . esc_html( zaito_lm_subject( $ids[0] ) ) . '</p>';
     echo '<p><b>差出人：</b>zaito 大学生の在宅求人サイト &lt;info@zaito-work.com&gt;（控えは info@ にBCC）</p>';
     echo '<div class="zsd-body">' . esc_html( zaito_lm_body( $ids[0], $name ) ) . '</div></div>';
 }

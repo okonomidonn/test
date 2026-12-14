@@ -235,7 +235,10 @@ jobs:
                   $st  = (string) ( $r['status'] ?? '' );
                   $lid = zaito_lead_find( '', (string) ( $r['company'] ?? '' ) );
                   if ( ! $lid ) { $missing[] = $i + 1; continue; }
-                  if ( ! isset( zaito_lead_statuses()[ $st ] ) || ! in_array( zaito_lead_get( $lid, 'status' ), array( 'candidate', 'approved', 'sent' ), true ) ) { $kept++; continue; }
+                  // 返事ありの会社は、見送り・掲載OKにだけ変えてよい（12/14 運営者「Cellestは見送りにして」）
+                  $from = array( 'candidate', 'approved', 'sent' );
+                  if ( in_array( $st, array( 'lost', 'won' ), true ) ) { $from[] = 'replied'; $from[] = 'followed'; }
+                  if ( ! isset( zaito_lead_statuses()[ $st ] ) || ! in_array( zaito_lead_get( $lid, 'status' ), $from, true ) ) { $kept++; continue; }
                   zaito_lead_set_status( $lid, $st );
                   update_post_meta( $lid, '_zl_note', trim( zaito_lead_get( $lid, 'note' ) . "\n" . current_time( 'Y-m-d' ) . ' ' . sanitize_text_field( (string) ( $r['note'] ?? '' ) ) ) );
                   $done[ $st ] = ( $done[ $st ] ?? 0 ) + 1;

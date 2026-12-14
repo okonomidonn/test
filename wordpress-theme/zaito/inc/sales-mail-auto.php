@@ -26,13 +26,66 @@ function zaito_lm_subject( $id ) {
     $title = preg_replace( '/【[^】]*】|\[[^\]]*\]/u', '', (string) zaito_lead_get( $id, 'job_title' ) );
     $title = preg_split( '/[｜|]/u', $title )[0];
     $title = preg_replace( '/^[\s\/／・]+|[\s\/／・]+$/u', '', preg_replace( '/[\s　]+/u', ' ', $title ) );
-    if ( '' === $title ) {
-        return '在宅の募集について（大学生の在宅求人サイト zaito）';
-    }
     if ( mb_strlen( $title ) > 30 ) {
         $title = mb_substr( $title, 0, 30 ) . '…';
     }
-    return '「' . $title . '」の募集について（大学生の在宅求人サイト zaito）';
+    $tpl = zaito_lm_template( 'subject' );
+    if ( '' === $title ) {
+        // 求人名が分からないときは「在宅の募集について」の形にする
+        $tpl = str_replace( array( '「{求人名（短く）}」', '{求人名（短く）}' ), '在宅', $tpl );
+    }
+    return zaito_lm_fill( $tpl, $id, '', $title );
+}
+
+/**
+ * 営業メールの文面のひな形（営業ダッシュボードの「文面」で編集できる。2026-12-14 運営者「文面を編集できるように」）。
+ * 使える差し込み：{会社名} {求人名} {求人名（短く）} {名前} {紹介中の一文} {掲載のしかた}
+ */
+function zaito_lm_default_template( $part ) {
+    if ( 'subject' === $part ) {
+        return '「{求人名（短く）}」の募集について（大学生の在宅求人サイト zaito）';
+    }
+    return "{会社名}\n採用ご担当者様\n\n"
+        . "突然のご連絡にて失礼いたします。\n"
+        . "大学生向けの在宅求人サイト「zaito」を運営しております、{名前}と申します。\n\n"
+        . "御社の「{求人名}」の募集を拝見し、ご連絡を差し上げました。\n"
+        . "{紹介中の一文}"
+        . "zaitoは、研修も含めて完全在宅で働ける求人に絞った、大学生向けの求人サイトです。在宅で長く続けられる仕事を探している大学生に、全国からご利用いただいております。\n\n"
+        . "zaitoの特長は、応募と同時に「録画面接」を行える点です。学生は応募したその場で、御社が設定した質問に動画で回答します。御社には、応募の内容と回答の動画がそろった状態で届きますので、書類だけでは分からない話し方や人柄を、すぐにご確認いただけます。\n"
+        . "録画面接は最初の選考として行うもので、その後の面接は、これまでどおり御社の進め方で行っていただけます。回答をご覧になって、お話ししてみたいと思った方とだけ面接を設定できますので、日程調整の手間が減り、採用までをスピーディーに進めていただけます。\n\n"
+        . "つきましては、この募集を{掲載のしかた}掲載していただけないでしょうか。\n"
+        . "求人の原稿は、御社の募集ページをもとに弊社で作成いたしますので、御社には内容をご確認いただくだけで結構です。\n\n"
+        . "掲載は無料で、費用は、採用された方が実際に勤務を開始された時点で、1名あたり5万円のみ頂戴しております。万一、勤務開始から2週間以内に、採用された方がご自身の都合で退職された場合は、全額を返金いたします。なお、現在は先着10社様に限り、最初に採用された1名分の費用はいただいておりません。\n\n"
+        . "ご興味をお持ちいただけましたら、本メールにご返信いただけますと幸いです。原稿の案をお送りいたします。\n"
+        . "ご多忙のところ恐縮ですが、ご検討のほど、何卒よろしくお願い申し上げます。\n\n"
+        . "zaito 運営　{名前}\ninfo@zaito-work.com\nhttps://zaito-work.com/\n"
+        . "\n本メールは、御社ウェブサイトに掲載のアドレス宛にお送りしております。今後のご案内が不要の場合は、お手数ですがその旨をご返信ください。\n";
+}
+
+/** いま使うひな形（編集されていればそれ、なければ最初の文面）。 */
+function zaito_lm_template( $part ) {
+    $saved = (string) get_option( 'subject' === $part ? 'zaito_lm_tpl_subject' : 'zaito_lm_tpl_body', '' );
+    return '' !== trim( $saved ) ? $saved : zaito_lm_default_template( $part );
+}
+
+/** ひな形に、その会社の会社名・求人名などを差し込む。 */
+function zaito_lm_fill( $tpl, $id, $name, $short = null ) {
+    $title = trim( (string) zaito_lead_get( $id, 'job_title' ) );
+    if ( '' === $title ) {
+        $title = '在宅の求人';
+    }
+    if ( mb_strlen( $title ) > 60 ) {
+        $title = mb_substr( $title, 0, 60 ) . '…';
+    }
+    $listed = false !== strpos( (string) zaito_lead_get( $id, 'note' ), '掲載中' );
+    return strtr( $tpl, array(
+        '{会社名}'         => get_the_title( $id ),
+        '{求人名}'         => $title,
+        '{求人名（短く）}' => null === $short ? $title : $short,
+        '{名前}'           => $name,
+        '{紹介中の一文}'   => $listed ? "現在、御社の募集をzaitoで紹介しております（応募は御社の募集ページへご案内しております）。\n" : '',
+        '{掲載のしかた}'   => $listed ? 'zaitoで直接' : 'zaitoに',
+    ) );
 }
 
 /**
@@ -54,36 +107,9 @@ function zaito_lm_is_mail( $contact ) {
     return false !== strpos( $contact, '@' ) && false === strpos( $contact, '/' ) && is_email( $contact );
 }
 
-/** メールで送る会社の本文。sales/leads/make_send_files.py の body( r, True ) と同じ文面。 */
+/** メールで送る会社の本文（ひな形に差し込んだもの）。 */
 function zaito_lm_body( $id, $name ) {
-    $company = get_the_title( $id );
-    $title   = trim( (string) zaito_lead_get( $id, 'job_title' ) );
-    if ( '' === $title ) {
-        $title = '在宅の求人';
-    }
-    if ( mb_strlen( $title ) > 60 ) {
-        $title = mb_substr( $title, 0, 60 ) . '…';
-    }
-    $listed = false !== strpos( (string) zaito_lead_get( $id, 'note' ), '掲載中' );
-    $intro  = '御社の「' . $title . '」の募集を拝見し、ご連絡を差し上げました。' . "\n";
-    if ( $listed ) {
-        $intro .= '現在、御社の募集をzaitoで紹介しております（応募は御社の募集ページへご案内しております）。' . "\n";
-    }
-    $text = $company . "\n採用ご担当者様\n\n"
-        . "突然のご連絡にて失礼いたします。\n"
-        . '大学生向けの在宅求人サイト「zaito」を運営しております、' . $name . "と申します。\n\n"
-        . $intro
-        . "zaitoは、研修も含めて完全在宅で働ける求人に絞った、大学生向けの求人サイトです。在宅で長く続けられる仕事を探している大学生に、全国からご利用いただいております。\n\n"
-        . "zaitoの特長は、応募と同時に「録画面接」を行える点です。学生は応募したその場で、御社が設定した質問に動画で回答します。御社には、応募の内容と回答の動画がそろった状態で届きますので、書類だけでは分からない話し方や人柄を、すぐにご確認いただけます。\n"
-        . "録画面接は最初の選考として行うもので、その後の面接は、これまでどおり御社の進め方で行っていただけます。回答をご覧になって、お話ししてみたいと思った方とだけ面接を設定できますので、日程調整の手間が減り、採用までをスピーディーに進めていただけます。\n\n"
-        . 'つきましては、この募集を' . ( $listed ? 'zaitoで直接' : 'zaitoに' ) . "掲載していただけないでしょうか。\n"
-        . "求人の原稿は、御社の募集ページをもとに弊社で作成いたしますので、御社には内容をご確認いただくだけで結構です。\n\n"
-        . "掲載は無料で、費用は、採用された方が実際に勤務を開始された時点で、1名あたり5万円のみ頂戴しております。万一、勤務開始から2週間以内に、採用された方がご自身の都合で退職された場合は、全額を返金いたします。なお、現在は先着10社様に限り、最初に採用された1名分の費用はいただいておりません。\n\n"
-        . "ご興味をお持ちいただけましたら、本メールにご返信いただけますと幸いです。原稿の案をお送りいたします。\n"
-        . "ご多忙のところ恐縮ですが、ご検討のほど、何卒よろしくお願い申し上げます。\n\n"
-        . 'zaito 運営　' . $name . "\ninfo@zaito-work.com\nhttps://zaito-work.com/\n"
-        . "\n本メールは、御社ウェブサイトに掲載のアドレス宛にお送りしております。今後のご案内が不要の場合は、お手数ですがその旨をご返信ください。\n";
-    return $text;
+    return zaito_lm_fill( zaito_lm_template( 'body' ), $id, $name );
 }
 
 /** 送信OKで、連絡先がメールで、まだ自動で送っていない会社の ID（古い順）。 */
@@ -126,6 +152,39 @@ function zaito_lm_candidates() {
     } ) );
 }
 
+/**
+ * 1社にメールを送る（自動送信と、営業ダッシュボードの「送る」の両方から使う）。送れたら「送った」にして、送った記録を残す。
+ * 同じ会社に二度送らないよう、送る前に印を付ける（途中で止まっても、もう一度は送らない）。
+ */
+function zaito_lm_send_one( $id, $name, $channel ) {
+    $to = zaito_lm_address( $id );
+    if ( '' === $to || '' === trim( (string) $name ) ) {
+        return false;
+    }
+    $today = current_time( 'Y-m-d' );
+    update_post_meta( $id, '_zl_mail_tried', $today );
+    $headers = array(
+        // 名前の欄で何の会社か分かるように（12/12 運営者が共有した X の投稿「営業メールは名前欄で読まれている」）
+        'From: zaito 大学生の在宅求人サイト <info@zaito-work.com>',
+        'Reply-To: info@zaito-work.com',
+        'Bcc: info@zaito-work.com',
+        'Content-Type: text/plain; charset=UTF-8',
+    );
+    $subj = zaito_lm_subject( $id );
+    $body = zaito_lm_body( $id, $name );
+    $note = (string) zaito_lead_get( $id, 'note' );
+    if ( ! wp_mail( $to, $subj, $body, $headers ) ) {
+        update_post_meta( $id, '_zl_note', trim( $note . "\n" . $today . ' メールの送信に失敗（送信OKのまま。手で確かめる）' ) );
+        return false;
+    }
+    zaito_lead_set_status( $id, 'sent' );
+    update_post_meta( $id, '_zl_note', trim( $note . "\n" . $today . ' ' . $channel . 'で送信' ) );
+    if ( function_exists( 'zaito_sales_log_add' ) ) { // 営業ダッシュボードの「送った記録」
+        zaito_sales_log_add( array( 'company' => get_the_title( $id ), 'to' => $to, 'subject' => $subj, 'body' => $body, 'channel' => $channel, 'lead_id' => $id ) );
+    }
+    return true;
+}
+
 /** 毎日の Cron から呼ぶ。送った数などを1行で返す。 */
 function zaito_lm_run() {
     $msg = function ( $m ) {
@@ -149,33 +208,12 @@ function zaito_lm_run() {
     if ( ! $queue ) {
         return $msg( '送信OKでメールの会社がないので、送らなかった' );
     }
-    $headers = array(
-        // 名前の欄で何の会社か分かるように（12/12 運営者が共有した X の投稿「営業メールは名前欄で読まれている」）
-        'From: zaito 大学生の在宅求人サイト <info@zaito-work.com>',
-        'Reply-To: info@zaito-work.com',
-        'Bcc: info@zaito-work.com',
-        'Content-Type: text/plain; charset=UTF-8',
-    );
     $sent  = 0;
     $fail  = 0;
-    $today = current_time( 'Y-m-d' );
     foreach ( $queue as $id ) {
-        // 同じ会社に二度送らないよう、送る前に印を付ける（途中で止まっても、次の日にもう一度は送らない）。
-        update_post_meta( $id, '_zl_mail_tried', $today );
-        $note = (string) zaito_lead_get( $id, 'note' );
-        $to   = zaito_lm_address( $id );
-        $subj = zaito_lm_subject( $id );
-        $body = zaito_lm_body( $id, $name );
-        $ok   = wp_mail( $to, $subj, $body, $headers );
-        if ( $ok ) {
-            zaito_lead_set_status( $id, 'sent' );
-            if ( function_exists( 'zaito_sales_log_add' ) ) { // 営業ダッシュボードの「送った記録」
-                zaito_sales_log_add( array( 'company' => get_the_title( $id ), 'to' => $to, 'subject' => $subj, 'body' => $body, 'channel' => 'メール（自動）', 'lead_id' => $id ) );
-            }
-            update_post_meta( $id, '_zl_note', trim( $note . "\n" . $today . ' メールで自動送信' ) );
+        if ( zaito_lm_send_one( $id, $name, 'メール（自動）' ) ) {
             $sent++;
         } else {
-            update_post_meta( $id, '_zl_note', trim( $note . "\n" . $today . ' メールの自動送信に失敗（送信OKのまま。手で確かめる）' ) );
             $fail++;
         }
         sleep( 3 );
