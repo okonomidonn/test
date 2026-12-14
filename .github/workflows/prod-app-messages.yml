@@ -12,9 +12,16 @@ on:
       pubkey:
         description: "暗号化に使う RSA 公開鍵（PEM を base64 にしたもの）"
         required: true
+  push:
+    # ワークフローを GitHub に登録するためだけ（push のときは何もしない）
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/prod-app-messages.yml"
 
 jobs:
   read:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
