@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "check（数えるだけ）/ mark_mail_sent（送ったメールの会社を「送った」にする）/ set_status（JSONに書いた会社の状況を変える）/ import（取り込む）/ collect（求人サイトから候補を集めて足す。毎朝のCronと同じ）/ stats（候補の連絡先の種類を数える）/ approve_export（連絡先がある候補を送信OKにして一覧を出す）/ approve_forms（連絡先がフォームの候補だけ送信OKにして一覧を出す）/ unskip_experience（経験者向けを理由に「送らない」にした会社を候補に戻す）/ approve_unskipped（候補に戻した会社を送信OKにして一覧を出す）/ import_logs（送信ファイルを営業ダッシュボードの送った記録に取り込む）/ export_nocontact（連絡先なしの候補を出す）/ import_contacts（検索で見つけた連絡先と会社を取り込む）"
+        description: "check（数えるだけ）/ mark_mail_sent（送ったメールの会社を「送った」にする）/ set_status（JSONに書いた会社の状況を変える）/ import（取り込む）/ collect（求人サイトから候補を集めて足す。毎朝のCronと同じ）/ stats（候補の連絡先の種類を数える）/ approve_export（連絡先がある候補を送信OKにして一覧を出す）/ approve_forms（連絡先がフォームの候補だけ送信OKにして一覧を出す）/ unskip_experience（経験者向けを理由に「送らない」にした会社を候補に戻す）/ approve_unskipped（候補に戻した会社を送信OKにして一覧を出す）/ import_logs（送信ファイルを営業ダッシュボードの送った記録に取り込む）/ lm_run_now（メールの自動送信を今すぐ今日の上限まで動かす）/ export_nocontact（連絡先なしの候補を出す）/ import_contacts（検索で見つけた連絡先と会社を取り込む）"
         required: true
         default: check
       mailfile:
@@ -102,6 +102,14 @@ jobs:
                   }
               }
               echo "送った記録に足した（重なりは除く）: メール {$n['mail']}件 ／ フォーム {$n['form']}件 ／ フォームでまだ送っていない会社 {$n['form_not_sent']}件\n";
+              exit( 0 );
+          }
+          if ( 'lm_run_now' === $mode ) {
+              // 12/14 運営者「今日に限っては今実行して」。メールの自動送信を、時間帯を待たずに今日の上限まで動かす（土日・止めているとき・差出人の名前が空のときは送らない）。ログには数だけ出す。
+              if ( ! function_exists( 'zaito_lm_tick' ) ) { echo "本番のテーマが古い\n"; exit( 0 ); }
+              @set_time_limit( 0 );
+              echo zaito_lm_tick( true ) . "\n";
+              echo "いまの営業先リスト: " . json_encode( zaito_lead_counts(), JSON_UNESCAPED_UNICODE ) . "\n";
               exit( 0 );
           }
           if ( 'export_nocontact' === $mode ) {
