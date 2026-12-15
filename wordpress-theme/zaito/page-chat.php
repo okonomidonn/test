@@ -132,7 +132,7 @@ if ( $zaito_is_co ) {
       <div class="chat-log" id="zlog" aria-live="polite"><p class="chat-day">読み込んでいます…</p></div>
       <?php if ( $zaito_can ) : ?>
         <form class="chat-form" id="zform">
-          <textarea id="ztext" rows="1" placeholder="メッセージを入力" aria-label="メッセージ" maxlength="4000"></textarea>
+          <textarea id="ztext" rows="2" placeholder="メッセージを入力（Enterで改行・送信ボタンで送る）" aria-label="メッセージ" maxlength="4000"></textarea>
           <button type="submit" class="btn btn-p" aria-label="送信"><span class="ms" aria-hidden="true">send</span></button>
         </form>
         <p class="chat-err" id="zerr" role="alert"></p>
@@ -288,8 +288,10 @@ if ( ! $zaito_is_co ) {
   if (form) {
     function grow() { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 180) + 'px'; }
     text.addEventListener('input', grow);
+    // 12/15 運営者「メッセージが変」：Enter で送っていたため、改行のつもりの Enter や変換の確定で、1行ずつ別のメッセージになっていた。
+    // Enter は改行にして、送るのは送信ボタンか Ctrl（Mac は ⌘）＋Enter だけにする。
     text.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); form.requestSubmit(); }
     });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
