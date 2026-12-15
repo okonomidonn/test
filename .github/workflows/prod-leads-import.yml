@@ -104,6 +104,18 @@ jobs:
               echo "送った記録に足した（重なりは除く）: メール {$n['mail']}件 ／ フォーム {$n['form']}件 ／ フォームでまだ送っていない会社 {$n['form_not_sent']}件\n";
               exit( 0 );
           }
+          if ( 'lm_status' === $mode ) {
+              // 読むだけ。営業メールの自動送信と候補集めの、いまの状態（会社名は出さない）。
+              $last = get_option( 'zaito_lm_last' ); $lc = get_option( 'zaito_lc_last' ); $day = function_exists( 'zaito_lm_today' ) ? zaito_lm_today() : array();
+              echo '差出人の名前：' . ( '' !== trim( (string) get_option( 'zaito_lm_sender', '' ) ) ? '入っている' : '空' ) . '／止めている：' . ( get_option( 'zaito_lm_paused' ) ? 'はい' : 'いいえ' ) . '／自動の送信OK：' . ( get_option( 'zaito_lm_auto', 1 ) ? 'オン' : 'オフ' ) . "\n";
+              echo '始めた日：' . get_option( 'zaito_lm_ramp_start', 'まだ' ) . '／今日の上限：' . ( function_exists( 'zaito_lm_daily_cap' ) ? zaito_lm_daily_cap() : '-' ) . '社／今日送った：' . ( $day['sent'] ?? 0 ) . '社・送れなかった：' . ( $day['fail'] ?? 0 ) . "\n";
+              echo '前回の自動送信：' . ( is_array( $last ) ? $last['at'] . '（' . $last['msg'] . '）' : 'まだ' ) . "\n";
+              echo '次の自動送信：' . ( wp_next_scheduled( 'zaito_lm_tick' ) ? wp_date( 'Y-m-d H:i', wp_next_scheduled( 'zaito_lm_tick' ) ) : '予定なし' ) . "\n";
+              echo 'メールで送れる送信OK：' . ( function_exists( 'zaito_lm_queue' ) ? count( zaito_lm_queue() ) : 0 ) . '社／追いかけ待ち：' . ( function_exists( 'zaito_lm_followup_queue' ) ? count( zaito_lm_followup_queue( 500 ) ) : 0 ) . "社\n";
+              echo '前回の候補集め：' . ( is_array( $lc ) ? $lc['at'] . '（' . $lc['msg'] . '）' : 'まだ' ) . "\n";
+              echo "いまの営業先リスト: " . json_encode( zaito_lead_counts(), JSON_UNESCAPED_UNICODE ) . "\n";
+              exit( 0 );
+          }
           if ( 'lm_run_now' === $mode ) {
               // 12/14 運営者「今日に限っては今実行して」。メールの自動送信を、時間帯を待たずに今日の上限まで動かす（土日・止めているとき・差出人の名前が空のときは送らない）。ログには数だけ出す。
               if ( ! function_exists( 'zaito_lm_tick' ) ) { echo "本番のテーマが古い\n"; exit( 0 ); }
