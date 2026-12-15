@@ -1,0 +1,88 @@
+name: Prod app merge messages (1行ずつ分かれたメッセージを1通にまとめる)
+
+# 2026-12-15 運営者「記録を書き換えて」。Enter で送られて1行ずつ分かれたメッセージを、1通にまとめ直す。
+# 同じ人が2分以内に続けて送ったメッセージを1通にし、続けて同じ行があれば1つにする。confirm に fix と入れないと変えない（数の確認だけ）。
+# ログには応募の番号と件数だけ出す（中身は出さない）。
+on:
+  workflow_dispatch:
+    inputs:
+      app_ids:
+        description: "応募の番号（カンマ区切り）"
+        required: true
+      confirm:
+        description: "書き換えるなら fix"
+        required: true
+        default: "dry-run"
+  push:
+    branches:
+      - claude/zaito-job-site-uqgb9o
+    paths:
+      - ".github/workflows/prod-app-merge-messages.yml"
+
+jobs:
+  merge:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      APP_IDS: ${{ inputs.app_ids }}
+      CONFIRM: ${{ inputs.confirm }}
+    steps:
+      - name: Check the input
+        run: echo "$APP_IDS" | grep -Eq '^[0-9]+(,[0-9]+)*$' || { echo "応募の番号が正しくない"; exit 1; }
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.XSERVER_SSH_KEY }}" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          eval "$(ssh-agent -s)"
+          ssh-add ~/.ssh/deploy_key
+          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
+          ssh-keyscan -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_HOST }} >> ~/.ssh/known_hosts
+      - name: Merge
+        run: |
+          FIX=0; [ "$CONFIRM" = "fix" ] && FIX=1
+          { echo '<?php'; echo "\$ids = array( $APP_IDS ); \$fix = $FIX;"; cat <<'PHP'
+          if ( 'zaito-work.com' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) { echo "本番ではないので中止\n"; exit( 1 ); }
+          foreach ( $ids as $app ) {
+              if ( 'zaito_application' !== get_post_type( $app ) ) { echo "応募{$app}：見つからない\n"; continue; }
+              $msgs   = zaito_direct_messages( $app );
+              $groups = array();
+              foreach ( $msgs as $m ) {
+                  $role = (string) get_post_meta( $m->ID, 'sender_role', true );
+                  $t    = strtotime( $m->post_date );
+                  $last = $groups ? $groups[ count( $groups ) - 1 ] : null;
+                  if ( $last && $last['role'] === $role && $t - $last['t'] <= 120 ) {
+                      $groups[ count( $groups ) - 1 ]['posts'][] = $m;
+                      $groups[ count( $groups ) - 1 ]['t']       = $t;
+                  } else {
+                      $groups[] = array( 'role' => $role, 't' => $t, 'posts' => array( $m ) );
+                  }
+              }
+              $merged = 0; $removed = 0;
+              foreach ( $groups as $g ) {
+                  if ( count( $g['posts'] ) < 2 ) continue;
+                  $lines = array();
+                  foreach ( $g['posts'] as $p ) {
+                      $txt = trim( $p->post_content );
+                      if ( $lines && end( $lines ) === $txt ) continue; // 続けて同じ行は1つに
+                      $lines[] = $txt;
+                  }
+                  $merged++;
+                  $removed += count( $g['posts'] ) - 1;
+                  if ( $fix ) {
+                      $first = $g['posts'][0];
+                      wp_update_post( array( 'ID' => $first->ID, 'post_content' => implode( "\n", $lines ) ) );
+                      foreach ( array_slice( $g['posts'], 1 ) as $p ) { wp_delete_post( $p->ID, true ); }
+                  }
+              }
+              if ( $fix && $merged ) {
+                  $all = zaito_direct_messages( $app );
+                  $end = end( $all );
+                  update_post_meta( $app, 'last_message_text', $end->post_content );
+              }
+              echo "応募{$app}：やりとり " . count( $msgs ) . "件 → まとめる " . $merged . "か所（消える " . $removed . "件）" . ( $fix ? '・書き換えた' : '・確認だけ' ) . "\n";
+          }
+          PHP
+          } | sed 's/^          //' > /tmp/m.php
+          ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=zaito-work.com/public_html eval-file -" < /tmp/m.php
