@@ -44,6 +44,11 @@ jobs:
                   $st = zaito_direct_app_status( $a->ID );
                   $vs = zaito_video_status( $a->ID );
                   echo '  応募' . $a->ID . '　' . get_the_date( 'n/j H:i', $a ) . '　' . $labels[ $st ] . '　' . $vlab[ $vs ] . ( 'pending' === $vs ? '（' . zaito_video_answered_count( $a->ID ) . '/' . count( zaito_video_questions( $a->ID ) ) . '問）' : '' ) . '　企業の最初の返信：' . ( get_post_meta( $a->ID, 'first_reply_at', true ) ? 'あり' : 'まだ' ) . "\n";
+                  // 12/16 運営者「ちゃんとメール送ったの？」。学生のメールアドレスの種類だけ出す（アドレスそのものは出さない）。
+                  $em  = strtolower( (string) get_post_meta( (int) get_post_meta( $a->ID, 'interest_id', true ), 'email', true ) );
+                  $dom = substr( strrchr( $em, '@' ) ?: '', 1 );
+                  $kind = '' === $dom ? 'なし' : ( in_array( $dom, array( 'gmail.com', 'googlemail.com' ), true ) ? 'Gmail' : ( in_array( $dom, array( 'icloud.com', 'me.com', 'mac.com' ), true ) ? 'iCloud' : ( preg_match( '/(^|\.)(docomo\.ne\.jp|ezweb\.ne\.jp|au\.com|softbank\.ne\.jp|i\.softbank\.jp|ymobile\.ne\.jp|rakumail\.jp)$/', $dom ) ? '携帯会社' : ( preg_match( '/\.(ac|ed)\.jp$|\.edu$/', $dom ) ? '大学・学校' : ( preg_match( '/yahoo\.(co\.jp|com)$/', $dom ) ? 'Yahoo' : ( preg_match( '/outlook\.|hotmail\.|live\./', $dom ) ? 'Outlook' : 'その他' ) ) ) ) ) );
+                  echo '    学生のメールアドレスの種類：' . $kind . '　メールの確認：' . ( zaito_interest_verified( (int) get_post_meta( $a->ID, 'interest_id', true ) ) ? '済み' : 'まだ' ) . '　登録の方法：' . ( get_post_meta( (int) get_post_meta( $a->ID, 'interest_id', true ), 'signup_via', true ) ?: '不明' ) . "\n";
                   // 12/14 運営者「12/13 面接のあと、やりとりがない」。メッセージの中身は出さず、日時・送った側・文字数・未読の印だけ出す（ログは公開）。
                   $who = array( 'company' => '企業', 'student' => '学生', 'admin' => '運営', 'system' => '自動' );
                   echo '    状態を変えた日時：' . ( get_post_meta( $a->ID, 'status_at', true ) ?: '-' ) . '　最後のメッセージ：' . ( get_post_meta( $a->ID, 'last_message_at', true ) ?: '-' ) . '（' . ( $who[ (string) get_post_meta( $a->ID, 'last_sender', true ) ] ?? '-' ) . '）'
