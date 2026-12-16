@@ -1969,6 +1969,8 @@ require_once get_template_directory() . '/inc/lead-collect.php';
 require_once get_template_directory() . '/inc/sales-mail-auto.php';
 // 営業ダッシュボード（送った記録・返事・応募・文面を1画面で見る。2026-12-14）
 require_once get_template_directory() . '/inc/sales-dashboard.php';
+// 本番で送ったメールの記録（時刻・件名・宛先のドメイン・送れたか。2026-12-16）
+require_once get_template_directory() . '/inc/mail-log.php';
 // まとめ求人（/remote/）: 公開されている完全在宅の求人を運営が確認してまとめたもの
 require_once get_template_directory() . '/inc/remote-jobs.php';
 

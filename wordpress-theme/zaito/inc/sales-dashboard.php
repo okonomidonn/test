@@ -162,6 +162,7 @@ function zaito_sales_dash_render() {
         'replies'  => '返事・掲載',
         'apps'     => '応募',
         'collect'  => '候補を集める',
+        'mails'    => '送ったメール',
         'template' => '文面',
     );
     $notice = zaito_sales_dash_handle_post();
@@ -614,4 +615,30 @@ function zaito_sales_dash_template( $base ) {
     echo '<div class="zsd-card" style="max-width:820px"><p><b>件名：</b>' . esc_html( zaito_lm_subject( $ids[0] ) ) . '</p>';
     echo '<p><b>差出人：</b>zaito 大学生の在宅求人サイト &lt;info@zaito-work.com&gt;（控えは info@ にBCC）</p>';
     echo '<div class="zsd-body">' . esc_html( zaito_lm_body( $ids[0], $name ) ) . '</div></div>';
+}
+
+/** 送ったメールの記録（inc/mail-log.php）。新しい順に200件。 */
+function zaito_sales_dash_mails( $base ) {
+    $log = get_option( 'zaito_mail_log', array() );
+    $log = is_array( $log ) ? array_reverse( $log ) : array();
+    $q   = isset( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+    if ( '' !== $q ) {
+        $log = array_values( array_filter( $log, function ( $r ) use ( $q ) {
+            return false !== mb_stripos( $r['s'] . ' ' . $r['to'], $q );
+        } ) );
+    }
+    echo '<p class="zsd-muted">サイトが送ったメール（応募・メッセージの通知、営業メール、登録の確認メールなど）の記録です。宛先はドメインだけを残しています。「送れた」は、サーバーがメールを出せたという意味で、相手の受信箱に届いたかまでは分かりません。12/16 から記録しています。</p>';
+    echo '<form method="get" style="margin:0 0 12px"><input type="hidden" name="page" value="zaito-sales"><input type="hidden" name="tab" value="mails">';
+    echo '<input type="search" name="q" value="' . esc_attr( $q ) . '" placeholder="件名・ドメインで探す"> <button class="button">探す</button></form>';
+    echo '<table class="widefat striped zsd-t"><thead><tr><th style="width:130px">日時</th><th style="width:80px">結果</th><th style="width:22%">宛先のドメイン</th><th>件名</th></tr></thead><tbody>';
+    if ( ! $log ) {
+        echo '<tr><td colspan="4">まだ記録がありません。</td></tr>';
+    }
+    foreach ( array_slice( $log, 0, 200 ) as $r ) {
+        echo '<tr><td>' . esc_html( mysql2date( 'n/j H:i', $r['t'] ) ) . '</td>';
+        echo '<td>' . ( $r['ok'] ? '送れた' : '<b style="color:#C8313B">送れなかった</b>' ) . '</td>';
+        echo '<td>' . esc_html( $r['to'] ) . '</td>';
+        echo '<td>' . esc_html( $r['s'] ) . ( $r['e'] ? '<br><span class="zsd-muted">' . esc_html( $r['e'] ) . '</span>' : '' ) . '</td></tr>';
+    }
+    echo '</tbody></table>';
 }
