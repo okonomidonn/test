@@ -7,8 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       app_id:
-        description: "応募の番号"
+        description: "応募の番号（カンマ区切りで複数も可）"
         required: true
+      subject:
+        description: "通知メールの件名（空ならふだんの「応募先からメッセージが届いています」。入れたときは、メールの本文にメッセージ全文を入れる）"
+        required: false
+        default: ""
       file:
         description: "sales/messages/ の中のファイル名"
         required: true
@@ -30,12 +34,13 @@ jobs:
     env:
       APP_ID: ${{ inputs.app_id }}
       ZFILE: ${{ inputs.file }}
+      ZSUBJ: ${{ inputs.subject }}
       CONFIRM: ${{ inputs.confirm }}
     steps:
       - uses: actions/checkout@v4
       - name: Check the input
         run: |
-          case "$APP_ID" in ''|*[!0-9]*) echo "応募の番号は数字で"; exit 1;; esac
+          echo "$APP_ID" | grep -Eq '^[0-9]+(,[0-9]+)*$' || { echo "応募の番号は数字（カンマ区切り）で"; exit 1; }
           case "$ZFILE" in */*|..*) echo "ファイル名が正しくない"; exit 1;; esac
           test -f "sales/messages/$ZFILE" || { echo "文面のファイルがない"; exit 1; }
           echo "文字数: $(wc -m < "sales/messages/$ZFILE")"
@@ -51,21 +56,28 @@ jobs:
       - name: Send
         run: |
           SEND=0; [ "$CONFIRM" = "send" ] && SEND=1
-          { echo '<?php'; echo "\$app = $APP_ID; \$send = $SEND; \$text = base64_decode( '$(base64 -w0 "sales/messages/$ZFILE")' );"; cat <<'PHP'
+          { echo '<?php'; echo "\$apps = array( $APP_ID ); \$send = $SEND; \$text = base64_decode( '$(base64 -w0 "sales/messages/$ZFILE")' ); \$subj = base64_decode( '$(printf '%s' "$ZSUBJ" | base64 -w0)' );"; cat <<'PHP'
           if ( 'zaito-work.com' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) { echo "本番ではないので中止\n"; exit( 1 ); }
-          if ( 'zaito_application' !== get_post_type( $app ) ) { echo "応募が見つからない\n"; exit( 1 ); }
-          echo '応募' . $app . '：やりとり ' . count( zaito_direct_messages( $app ) ) . "件\n";
-          if ( ! $send ) { echo "確認だけ（送っていない）\n"; exit( 0 ); }
           $text = trim( $text );
-          zaito_direct_add_message( $app, 'admin', get_current_user_id(), $text, false );
-          // 運営のメッセージは学生あて：学生に未読のしるしを付け、企業のしるしは付けない。通知メールは学生にだけ送る。
-          update_post_meta( $app, 'unread_student', 1 );
-          delete_post_meta( $app, 'unread_company' );
-          $job = get_post( (int) get_post_meta( $app, 'job_id', true ) );
-          // 件名は、ふだんの通知と同じ形で「応募先からメッセージが届いています」（12/14 運営者）
-          $co = zaito_company_name( (int) get_post_meta( $app, 'company_id', true ) );
-          zaito_direct_mail_student( $app, '【zaito】応募先（' . $co . '）からメッセージが届いています', 'メッセージが届いています', '「' . ( $job ? $job->post_title : '' ) . '」の応募先から、メッセージが届いています。まだ確認していなければ、下のボタンから開いてください。', 'メッセージを見る' );
-          echo "送った：やりとり " . count( zaito_direct_messages( $app ) ) . "件になった\n";
+          foreach ( $apps as $app ) {
+              if ( 'zaito_application' !== get_post_type( $app ) ) { echo "応募{$app}：見つからない\n"; continue; }
+              echo '応募' . $app . '：やりとり ' . count( zaito_direct_messages( $app ) ) . "件\n";
+              if ( ! $send ) { echo "  確認だけ（送っていない）\n"; continue; }
+              zaito_direct_add_message( $app, 'admin', get_current_user_id(), $text, false );
+              // 運営のメッセージは学生あて：学生に未読のしるしを付け、企業のしるしは付けない。通知メールは学生にだけ送る。
+              update_post_meta( $app, 'unread_student', 1 );
+              delete_post_meta( $app, 'unread_company' );
+              $job = get_post( (int) get_post_meta( $app, 'job_id', true ) );
+              $co  = zaito_company_name( (int) get_post_meta( $app, 'company_id', true ) );
+              if ( '' !== trim( $subj ) ) {
+                  // 件名を決めたとき（12/16 運営者「【再送】面接予約のリンクが来ています」）は、メールの本文にメッセージ全文を入れる（リンクもメールから押せるように）
+                  zaito_direct_mail_student( $app, '【zaito】' . $subj, $subj, $text, 'zaitoでメッセージを見る' );
+              } else {
+                  // 件名は、ふだんの通知と同じ形で「応募先からメッセージが届いています」（12/14 運営者）
+                  zaito_direct_mail_student( $app, '【zaito】応募先（' . $co . '）からメッセージが届いています', 'メッセージが届いています', '「' . ( $job ? $job->post_title : '' ) . '」の応募先から、メッセージが届いています。まだ確認していなければ、下のボタンから開いてください。', 'メッセージを見る' );
+              }
+              echo "  送った：やりとり " . count( zaito_direct_messages( $app ) ) . "件になった\n";
+          }
           PHP
           } | sed 's/^          //' > /tmp/m.php
           ssh -o LogLevel=ERROR -p ${{ secrets.XSERVER_PORT }} ${{ secrets.XSERVER_USER }}@${{ secrets.XSERVER_HOST }} "wp --path=zaito-work.com/public_html eval-file -" < /tmp/m.php
